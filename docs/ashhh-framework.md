@@ -9,8 +9,8 @@
 ## How it works
 
 1. Take the new job and find every unfinished job linked to it by shared metres.
-2. Try every order of those jobs, up to four.
-3. Give each job its earliest allowed date in that order. Drop orders that break a finish-by date or move an emergency.
+2. Search the orders of those jobs, up to seven. Always continue the order with the lowest possible cost.
+3. Give each job its earliest allowed date in that order. Skip orders that cannot win, and drop orders that break a finish-by date or move an emergency.
 4. Price each order: restoration cost + waiting cost.
 5. Return the cheapest as the "best candidate schedule", or explain why none fits.
 6. If a new road would still be cut, suggest the one phone call that avoids it.
@@ -28,7 +28,7 @@
 - [x] Restoration cost and waiting days
 - [x] Recommendation and department to contact
 - [x] The one phone call that saves the most
-- [x] Every order compared, and how wrong the waiting price can be
+- [x] The cheapest orders compared, and how wrong the waiting price can be
 
 ### Day 3: Integration
 - [x] Emergencies, finish-by dates and "no dates fit"
@@ -57,6 +57,7 @@
 ## Judge questions
 
 - **Is this the best schedule?** It is the best candidate under our rules and rates. Tests compare it with trying every day on 150 random cases.
+- **Do you try every order?** We don't need to. We know the least each part-built order can cost, so we skip the ones that cannot win (best-first branch and bound). Tests get the same answers from trying every order.
 - **Why would a department wait?** Waiting has a price. If waiting costs more than the repair, we say keep the dates.
 - **Are the savings real?** They are estimates. The repair rate is item 8 of the Corporation's 2020-21 list (Rs 440 per m2) x 3.5 m width. The waiting price is our assumption.
 - **What if your waiting price is wrong?** In the Anna Nagar example the advice stays the same up to Rs 20,086 a day, ten times our guess. The app works this limit out for every case.

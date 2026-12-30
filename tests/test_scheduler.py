@@ -1,6 +1,6 @@
 import random
 from datetime import date, timedelta
-from itertools import product
+from itertools import permutations, product
 
 from app.services.costs import RATES, overlap_m, schedule_cost
 from app.services.scheduler import recommend
@@ -86,8 +86,9 @@ def test_finish_by_day_itself_is_allowed():
     assert run({**WATER, "finish_by": "2027-02-18"})["status"] == "manual"
 
 
-def test_more_than_four_linked_jobs_goes_to_manual():
-    digs = [job(i, f"D{i}", "dig", "2027-03-01", 2, 0, 100) for i in range(10, 14)]
+def test_more_than_seven_linked_jobs_goes_to_manual():
+    digs = [job(i, f"D{i}", "dig", "2027-03-01", 2, 0, 100) for i in range(10, 17)]
+    assert run(ROAD, *digs[:6])["status"] == "reschedule"
     assert run(ROAD, *digs)["status"] == "manual"
 
 
@@ -152,9 +153,9 @@ def test_nothing_moves_when_moving_gains_nothing():
     assert run(later, WATER, rates={**RATES, "waiting_per_day": 0})["status"] == "keep"
 
 
-def random_jobs(rng):
+def random_jobs(rng, count=3):
     jobs = []
-    for i in range(3):
+    for i in range(count):
         a = rng.randrange(0, 4)
         start = TODAY + timedelta(days=rng.randrange(5))
         extra = {}
@@ -171,6 +172,8 @@ def test_compares_every_order_and_says_how_wrong_the_waiting_price_can_be():
     r = run(WATER, ROAD, POWER)
     assert [c["total"] for c in r["compared"]] == [46_000, 194_000, 378_000, 462_000]
     assert r["compared"][0]["starts"] == [j["recommended_start"] for j in r["jobs"]]
+    road = next(j for j in r["jobs"] if j["id"] == ROAD["id"])
+    assert (road["original_end"], road["recommended_end"]) == ("2027-02-03", "2027-02-26")
     # 4,62,000 of repairs / 23 days: ten times our guess before the advice changes.
     assert r["waiting_price_range"] == {"from": 0, "to": 20_086}
 
@@ -197,6 +200,28 @@ def test_advice_changes_exactly_outside_the_waiting_price_range():
             edges += 1
             assert span["to"] >= 60 and still_best(span["to"]) and not still_best(span["to"] + 1)
     assert edges > 50
+
+
+def test_skipping_orders_gives_the_same_answer_as_trying_them_all():
+    rng = random.Random(3)
+    rates = {"restoration_per_m": 100, "waiting_per_day": 60}
+    for _ in range(60):
+        jobs = random_jobs(rng, 5)
+        got = run(jobs[0], *jobs[1:], rates=rates)
+        group = [next(j for j in jobs if j["id"] == row["id"]) for row in got["jobs"]]
+        filed = [date.fromisoformat(j["start_date"]) for j in group]
+        schedules = {}
+        for order in permutations(range(len(group))):
+            starts = {}
+            for i in order:
+                starts[i] = max([filed[i]] + [starts[k] + timedelta(days=group[k]["days"])
+                                              for k in starts if overlap_m(group[i], group[k]) > 0])
+            in_order = tuple(starts[i] for i in range(len(group)))
+            if all(s == f if j.get("emergency") else
+                   (s + timedelta(days=j["days"] - 1)).isoformat() <= j.get("finish_by", "9999")
+                   for s, f, j in zip(in_order, filed, group)):
+                schedules[in_order] = schedule_cost(group, in_order, filed, rates)["total"]
+        assert [c["total"] for c in got["compared"]] == sorted(schedules.values())[:5]
 
 
 def test_matches_trying_every_day():

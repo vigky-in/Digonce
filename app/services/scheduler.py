@@ -1,12 +1,15 @@
 """Best candidate schedule for a new job and the jobs it affects. See docs/scheduler.md."""
 
+import math
 from datetime import date, timedelta
-from itertools import permutations
+from fractions import Fraction
+from heapq import heappop, heappush
 
-from app.services.costs import RATES, overlap_m, schedule_cost
+from app.services.costs import RATES, overlap_m, schedule_cost, unrestored_m
 
-# shortcut: tries every order (4 jobs = 24), use a smarter search before raising this.
-MAX_JOBS = 4
+# shortcut: 7 linked jobs took up to 0.4 s and 8 up to 1.5 s, speed up _one_call before raising this.
+MAX_JOBS = 7
+MAX_COMPARED = 5
 MAX_DAYS_EARLIER = 30
 
 
@@ -20,38 +23,92 @@ def recommend(new_job, other_jobs, rates=RATES, today=None):
         return _result(new_job, jobs, filed, None, original, None,
                        f"{len(jobs)} jobs are linked here; at most {MAX_JOBS} can be compared.")
 
-    schedules = _schedules(jobs, filed, rates, today)
+    schedules = _cheapest(jobs, filed, rates, today, MAX_COMPARED)
     if not schedules:
         return _result(new_job, jobs, filed, None, original, None,
                        _why_infeasible(jobs, filed, today))
     starts, cost = schedules[0]
     return _result(new_job, jobs, filed, starts, original, cost, None,
-                   _one_call(jobs, filed, cost, rates, today), schedules)
+                   _one_call(jobs, filed, cost, rates, today), schedules,
+                   _price_range(jobs, filed, cost, rates, today))
 
 
-def _schedules(jobs, filed, rates, today):
-    """Every order that fits, as distinct (starts, cost) pairs, cheapest first."""
-    found = {}
-    for order in permutations(range(len(jobs))):
-        starts = _place(jobs, filed, order, today)
-        if starts:
-            found[tuple(starts)] = schedule_cost(jobs, starts, filed, rates)
-    return sorted(found.items(), key=lambda item: (
-        item[1]["total"], sum(s != f for s, f in zip(item[0], filed))))
+def _cheapest(jobs, filed, rates, today, count=1):
+    """The cheapest distinct (starts, cost) pairs, cheapest first. Empty if no order fits.
+
+    Best-first branch and bound: always extend the part-built schedule with the lowest
+    possible final cost, so the first one completed is the cheapest.
+    """
+    everyone = range(len(jobs))
+    lengths = [timedelta(days=j["days"]) for j in jobs]
+    latest = [_latest_start(j, f, today) for j, f in zip(jobs, filed)]
+    shares = [[k for k in everyone if k != i and overlap_m(jobs[i], jobs[k]) > 0] for i in everyone]
+    lays = [[k for k in shares[i] if jobs[k]["kind"] == "lay"] for i in everyone]
+    found, heap, seen, metres = [], [], set(), {}
+
+    def cut_metres(i, covers):
+        if (i, covers) not in metres:
+            metres[i, covers] = unrestored_m(jobs[i], [jobs[k] for k in covers])
+        return metres[i, covers]
+
+    def push(starts):
+        """Queue a part-built schedule under the least it can cost, unless it breaks a limit."""
+        if starts in seen:
+            return
+        seen.add(starts)
+        earliest = [
+            starts[i] or max([filed[i]] + [starts[k] + lengths[k] for k in shares[i] if starts[k]])
+            for i in everyone
+        ]
+        if any(e > last for e, last in zip(earliest, latest)):
+            return
+        # A road not placed yet may still cover a dig. One already placed can only do so
+        # if the dig was placed before it.
+        cut = sum(
+            cut_metres(i, tuple(k for k in lays[i] if not starts[k] or (starts[i] and starts[k] > starts[i])))
+            for i in everyone if jobs[i]["kind"] == "dig"
+        )
+        waits = [(e - f).days for e, f in zip(earliest, filed)]
+        cost = cut * rates["restoration_per_m"] + sum(waits) * rates["waiting_per_day"]
+        heappush(heap, (cost, sum(w > 0 for w in waits), starts.count(None), len(seen), starts, earliest))
+
+    push((None,) * len(jobs))
+    while heap and len(found) < count:
+        *_, starts, earliest = heappop(heap)
+        waiting = [i for i in everyone if starts[i] is None]
+        if not waiting:
+            found.append((starts, schedule_cost(jobs, starts, filed, rates)))
+            continue
+        # A job that shares no metres with the others still waiting can go in right away.
+        free = [i for i in waiting if not any(starts[k] is None for k in shares[i])]
+        for i in free[:1] or waiting:
+            push(starts[:i] + (earliest[i],) + starts[i + 1:])
+    return found
 
 
-def _price_range(schedules):
-    """Waiting prices per day between which the first schedule stays the cheapest."""
-    best = schedules[0][1]
-    low, high = 0, None
-    for _, other in schedules[1:]:
-        repair = other["restoration_cost"] - best["restoration_cost"]
-        days = best["waiting_days"] - other["waiting_days"]
-        if days > 0:
-            high = repair // days if high is None else min(high, repair // days)
-        elif days < 0:
-            low = max(low, -(-repair // days))
-    return {"from": low, "to": high}
+def _latest_start(job, filed, today):
+    if _is_fixed(job, today):
+        return filed
+    if job.get("finish_by"):
+        return date.fromisoformat(job["finish_by"]) - timedelta(days=job["days"] - 1)
+    return date.max
+
+
+def _price_range(jobs, filed, best, rates, today):
+    """Waiting prices per day between which the recommended schedule stays the cheapest."""
+    def limit(price):
+        # Start from an extreme price and step back to where the best rival only ties.
+        while True:
+            rival = _cheapest(jobs, filed, {**rates, "waiting_per_day": price}, today)[0][1]
+            if rival["total"] >= best["restoration_cost"] + best["waiting_days"] * price:
+                return price
+            price = (Fraction(rival["restoration_cost"] - best["restoration_cost"])
+                     / (best["waiting_days"] - rival["waiting_days"]))
+
+    # Above this price one waiting day costs more than every possible repair.
+    extreme = rates["restoration_per_m"] * sum(j["to_m"] - j["from_m"] for j in jobs) + 1
+    high = limit(extreme)
+    return {"from": math.ceil(limit(0)), "to": None if high == extreme else math.floor(high)}
 
 
 def _one_call(jobs, filed, now, rates, today):
@@ -60,13 +117,15 @@ def _one_call(jobs, filed, now, rates, today):
     Only offered when it avoids cutting a new road. The utility has to agree, so it is
     a request and never part of the recommended schedule.
     """
+    if not now["restoration_cost"]:
+        return None
     options = []
     for i, job in enumerate(jobs):
         if job["kind"] != "dig" or _is_fixed(job, today):
             continue
         for days in range(1, min(MAX_DAYS_EARLIER, (filed[i] - today).days) + 1):
             start = filed[i] - timedelta(days=days)
-            schedules = _schedules(jobs, filed[:i] + [start] + filed[i + 1:], rates, today)
+            schedules = _cheapest(jobs, filed[:i] + [start] + filed[i + 1:], rates, today)
             if schedules and schedules[0][1]["restoration_cost"] < now["restoration_cost"]:
                 options.append({
                     "id": job["id"],
@@ -106,25 +165,6 @@ def _affected(new_job, other_jobs, today):
     return group
 
 
-def _place(jobs, filed, order, today):
-    """Earliest dates that respect this order, or None if a constraint breaks."""
-    starts = [None] * len(jobs)
-    for i in order:
-        job = jobs[i]
-        earliest = max([filed[i]] + [
-            starts[k] + timedelta(days=jobs[k]["days"])
-            for k in range(len(jobs))
-            if starts[k] is not None and overlap_m(job, jobs[k]) > 0
-        ])
-        if _is_fixed(job, today):
-            if earliest != filed[i]:
-                return None
-        elif job.get("finish_by") and _last_day(earliest, job) > date.fromisoformat(job["finish_by"]):
-            return None
-        starts[i] = earliest
-    return starts
-
-
 def _last_day(start, job):
     return start + timedelta(days=job["days"] - 1)
 
@@ -140,7 +180,8 @@ def _why_infeasible(jobs, filed, today):
     return "No dates fit: " + "; ".join(reasons) + "."
 
 
-def _result(new_job, jobs, filed, starts, original, recommended, problem, one_call=None, schedules=()):
+def _result(new_job, jobs, filed, starts, original, recommended, problem, one_call=None,
+            schedules=(), price_range=None):
     rows = []
     for i, job in enumerate(jobs):
         row = {
@@ -183,7 +224,7 @@ def _result(new_job, jobs, filed, starts, original, recommended, problem, one_ca
         "jobs": rows,
         "one_call": one_call,
         "compared": [{"starts": [s.isoformat() for s in starts], **cost} for starts, cost in schedules],
-        "waiting_price_range": _price_range(schedules) if schedules else None,
+        "waiting_price_range": price_range,
         "original": original,
         "recommended": recommended,
         "restoration_saving": recommended and original["restoration_cost"] - recommended["restoration_cost"],
