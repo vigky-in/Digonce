@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>DigOnce | Chennai roadworks</title>
+  <link rel="stylesheet" href="style.css">
+  <script defer src="app.js"></script>
+</head>
+<body>
+<header>
+  <a class="brand" href="#Dashboard"><i></i>DigOnce</a>
+  <nav aria-label="Main">
+    <a href="#Dashboard">Roads</a>
+    <a href="#Projects">Projects</a>
+    <a href="#Schedule">Schedule</a>
+    <a href="#Conflicts">Conflicts</a>
+  </nav>
+  <button class="primary" id="new">＋ New project</button>
+</header>
+<main>
+  <section id="desk">
+    <aside>
+      <div class="caption">Chennai / Road index</div>
+      <input type="search" id="search" placeholder="Find a road" aria-label="Find a road">
+      <div id="roads"></div>
+    </aside>
+    <div id="sheet"></div>
+  </section>
+  <section id="records">
+    <h1></h1><p id="summary"></p>
+  <section id="planner">
+    <div class="tools">
+      <h2 id="week"></h2>
+      <div><button id="prev" aria-label="Previous week">←</button>
+      <button id="reset">First week</button>
+      <button id="next" aria-label="Next week">→</button></div>
+    </div>
+    <div class="scroll"><div id="grid"></div></div>
+  </section>
+  <section id="register">
+    <div class="tools">
+      <h2 id="listTitle">Project register</h2>
+      
+      <select id="filter" aria-label="Filter by status">
+        <option value="">All statuses</option>
+        <option>Planned</option><option>Conflict</option><option>Cleared</option>
+      </select>
+    </div>
+    <div class="scroll">
+      <table>
+        <thead><tr><th>Road</th><th>Department</th><th>Work period</th><th>Status</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </section>
+  </section><footer>Chennai roadworks &nbsp; / &nbsp; Sample data only. Changes reset on refresh.</footer>
+</main>
+<dialog>
+  <form>
+    <div class="tools"><h2>New project</h2><button type="button" id="close" aria-label="Close">×</button></div>
+    <label>Road<select name="road"><option>2nd Avenue</option><option>3rd Avenue</option><option>Usman Road</option><option>LB Road</option><option>100 Feet Road</option></select></label>
+    <label>Department<select name="dept"><option>Metrowater</option><option>Electricity</option><option>Corporation</option></select></label>
+    <label>Start date<input type="date" name="start" value="2027-02-01" required></label>
+    <label>End date<input type="date" name="end" value="2027-02-04" required></label>
+    <p>New entries are marked as planned. Conflict checks are simulated.</p>
+    <button class="primary">Add project</button>
+  </form>
+</dialog>
+</body>
+</html>
