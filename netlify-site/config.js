@@ -142,5 +142,5 @@ function createSimulator(seed, storage) {
 (() => {
   let storage=null;
   try { storage=window.sessionStorage; } catch {}
-  window.DIGONCE_DEMO=createSimulator(DEMO_SEED,storage);
+  if (!window.DIGONCE_API) window.DIGONCE_DEMO=createSimulator(DEMO_SEED,storage);
 })();

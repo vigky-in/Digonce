@@ -8,8 +8,10 @@
   <script src="theme.js"></script>
   <link rel="stylesheet" href="style.css">
   <script src="config.js"></script>
-  <script defer src="map.js"></script>
-  <script defer src="app.js"></script>
+  
+  
+  
+  
 </head>
 <body>
 <header>
@@ -18,7 +20,7 @@
     <a href="#Dashboard">Roads</a>
     <a href="#Projects">Projects</a>
     <a href="#Schedule">Schedule</a>
-    <a href="#Conflicts">Conflicts</a>
+    <a href="#Conflicts">Conflicts<span id="count"></span></a>
   </nav>
   <div class="appearance" role="radiogroup" aria-label="Colour theme">
     <label title="Follow system theme">
@@ -34,48 +36,56 @@
       <span><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M21 14A9.5 9.5 0 0 1 10 3a9.5 9.5 0 1 0 11 11Z"/></svg><span>Dark</span></span>
     </label>
   </div>
-  <button class="primary" id="new" disabled>＋ New<span> project</span></button>
+  <button class="primary" id="new" disabled>New<span> project</span></button>
 </header>
 <div id="theme-note" role="status"></div>
-<div id="mode" role="status">Connecting to project API…</div>
 <main hidden>
   <section id="desk">
-    <aside>
-      <div class="caption">Chennai / Road index</div>
-      <input type="search" id="search" placeholder="Find a road" aria-label="Find a road">
-      <div id="roads"></div>
-    </aside>
-    <div id="sheet"></div>
+    <div id="stage">
+      <div id="scene"><canvas id="view" aria-hidden="true"></canvas>
+        <div id="labels" aria-hidden="true">
+          <div class="tag" id="l-road">Road</div><div class="tag" id="l-power"></div><div class="tag" id="l-water"></div><div class="tag" id="l-map"></div>
+          <div id="calls"></div><div id="tip" class="glass" hidden></div>
+        </div></div>
+      <div class="scrim"></div>
+      <p id="nogl">The 3D street isn't available here. The timeline and map below still work.</p>
+      <div id="tabs" role="group" aria-label="Choose a road"></div>
+      <div class="brief">
+        <p id="where"></p>
+        <h1><span id="road"></span> <span id="verdict"></span></h1>
+      </div>
+      <div class="side">
+        <div role="status"><p id="result"></p><p id="cost"></p></div>
+        <button id="fix" class="primary" aria-pressed="false"></button>
+        <button id="onward" hidden></button>
+      </div>
+      <section id="dock" class="glass" aria-label="Timeline">
+        <div class="now"><div><strong id="day"></strong><p id="what"></p></div><button id="play">Play</button></div>
+        <div id="when"><div id="zone"></div><div id="rows"></div><div id="axis" aria-hidden="true"></div><input id="t" type="range" min="0" max="100" step="0.05" value="100" aria-label="Date on the timeline"></div>
+      </section>
+    </div>
+    <div id="sheet" class="bento">
+      <section class="tile wide"><div class="tools"><h2>Scheduled work</h2><a href="#Schedule">Weekly view</a></div><div id="jobs"></div></section>
+      <section class="tile" id="plan" aria-live="polite"></section>
+      <section class="tile" id="index"><h2>Roads</h2><input type="search" id="search" placeholder="Find a road" aria-label="Find a road"><div id="roads"></div></section>
+      <section class="tile wide flush" id="atlas"><div class="live-map-tools"><button type="button" id="live-map-toggle" aria-expanded="false" aria-controls="live-map-panel">Load online map</button><span>OpenStreetMap · Internet required</span></div><div id="live-map-panel" hidden><p class="live-map-note">Explore Chennai on the online map. Project overlays remain in the offline work map below.</p><iframe id="live-map-frame" title="Interactive OpenStreetMap of Chennai" loading="lazy" referrerpolicy="strict-origin-when-cross-origin"></iframe><p class="live-map-note"><a href="https://www.openstreetmap.org/#map=12/13.055/80.235" target="_blank" rel="noopener noreferrer">Open full map in a new tab</a></p></div><figure></figure></section>
+    </div>
   </section>
   <section id="records">
-    <h1></h1><p id="summary"></p>
-  <section id="planner">
-    <div class="tools">
-      <h2 id="week"></h2>
-      <div><button id="prev" aria-label="Previous week">←</button>
-      <button id="reset">First week</button>
-      <button id="next" aria-label="Next week">→</button></div>
-    </div>
-    <div class="scroll"><div id="grid"></div></div>
+    <div class="lead"><h1></h1><p id="summary"></p></div>
+    <div id="tiles" class="bento"></div>
+    <section id="planner" class="tile">
+      <div class="tools"><h2 id="week"></h2><div class="pager"><button id="prev" aria-label="Previous week">←</button><div id="weeks" role="group" aria-label="Choose a week"></div><button id="next" aria-label="Next week">→</button></div></div>
+      <div class="scroll"><div id="grid"></div></div>
+    </section>
+    <section id="register" class="tile">
+      <div class="tools"><h2>All projects</h2><div id="filter" role="group" aria-label="Filter by status"></div></div>
+      <div class="scroll"><table><thead><tr><th>Road</th><th>Department</th><th class="season">When</th><th>Dates</th><th>Status</th></tr></thead><tbody></tbody></table></div>
+    </section>
+    <div id="clashes" class="bento"></div>
   </section>
-  <section id="register">
-    <div class="tools">
-      <h2 id="listTitle">Project register</h2>
-      
-      <select id="filter" aria-label="Filter by status">
-        <option value="">All statuses</option>
-        <option>Planned</option><option>Conflict</option><option>Coordination</option>
-      </select>
-    </div>
-    <div class="scroll">
-      <table>
-        <thead><tr><th>Road</th><th>Department</th><th>Work period</th><th>Status</th></tr></thead>
-        <tbody></tbody>
-      </table>
-    </div>
-  </section>
-  </section><footer id="foot"></footer>
 </main>
+<footer><p id="mode" role="status">Connecting to project API…</p><p id="foot"></p></footer>
 <dialog aria-labelledby="form-title">
   <form>
     <div class="tools"><h2 id="form-title">New project</h2><button type="button" id="close" aria-label="Close">×</button></div>
@@ -86,16 +96,20 @@
       <label>From (m)<input type="number" name="from_m" min="0" required></label>
       <label>To (m)<input type="number" name="to_m" min="1" required></label>
     </div>
-    <small id="limits"></small>
+    <div id="preview" aria-live="polite"></div><small id="limits"></small>
     <div class="pair project-dates">
       <label>Start date<input name="start_date" type="date" required></label>
       <label>Duration (days)<input name="days" type="number" min="1" max="365" value="2" required></label>
     </div>
     <label>Finish by (optional)<input type="date" name="finish_by"></label>
-    <label><input type="checkbox" name="emergency"> Emergency · keep start date fixed</label>
+    <label class="check"><input type="checkbox" name="emergency"> Emergency, so the start date can't move</label>
     <p id="error" role="alert"></p>
     <button class="primary" id="submit">Save and check schedule</button>
   </form>
 </dialog>
+<script src="streets-data.js"></script>
+<script src="map.js"></script>
+<script src="street-3d.js"></script>
+<script src="app.js"></script>
 </body>
 </html>
