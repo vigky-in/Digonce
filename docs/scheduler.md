@@ -32,6 +32,7 @@ The API must validate these before calling. The scheduler does not check them ag
 | `status` | `keep`, `reschedule` or `manual` (no dates fit, or more than four linked jobs) |
 | `message` | One sentence to show the user |
 | `contact` | Other departments to call |
+| `one_call` | Null, or the one request worth making: `id`, `dept`, `days_earlier`, `start`, `extra_saving` |
 | `jobs` | Original and recommended start, end and waiting days, for the timeline |
 | `original`, `recommended` | `restoration_cost`, `waiting_days`, `waiting_cost`, `total` |
 | `restoration_saving`, `net_saving` | Rupees. Net saving includes waiting, and is negative when separating two crews costs money |
@@ -41,6 +42,7 @@ For `manual`, `recommended`, both savings and the recommended dates are null. En
 ## Rules
 
 - Jobs only move later. Emergencies and work already under way never move.
+- `one_call` asks one utility to start up to 30 days earlier, so a new road is not cut. It is a request, not part of the recommended dates, and `extra_saving` comes on top of `net_saving`.
 - Two jobs on the same metres never run at once.
 - A dig pays for surface restoration unless a later road-laying job covers those metres.
 - Every order of up to four linked jobs is tried. Call the result the "best candidate schedule".

@@ -96,6 +96,28 @@ def test_rates_are_configurable():
     assert r["status"] == "keep"
 
 
+def test_one_call_asks_a_utility_to_come_earlier():
+    # The road cannot wait for the water job, so it gets cut unless water moves up.
+    road = {**ROAD, "finish_by": "2027-02-10"}
+    r = run(road, WATER)
+    assert r["status"] == "keep"
+    assert r["one_call"] == {"id": 2, "dept": "Metrowater", "days_earlier": 12,
+                             "start": "2027-02-03", "extra_saving": 294_000}
+    assert r["contact"] == ["Metrowater"]
+    # Doing what it says gives exactly the saving it promised.
+    after = run(road, {**WATER, "start_date": "2027-02-03"})
+    assert r["recommended"]["total"] - after["recommended"]["total"] == 294_000
+
+
+def test_no_call_when_it_would_not_save_a_road_or_would_start_in_the_past():
+    assert run(WATER, ROAD, POWER)["one_call"] is None
+    assert run(WATER)["one_call"] is None
+    road = {**ROAD, "finish_by": "2027-02-10"}
+    assert recommend(road, [WATER], today=date(2027, 2, 1))["one_call"]["start"] == "2027-02-03"
+    assert recommend(road, [{**WATER, "days": 9}], today=date(2027, 2, 1))["one_call"] is None
+    assert run(road, {**WATER, "emergency": True})["one_call"] is None
+
+
 def test_matches_trying_every_day():
     rng = random.Random(1)
     rates = {"restoration_per_m": 100, "waiting_per_day": 60}

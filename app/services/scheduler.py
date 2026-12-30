@@ -7,6 +7,7 @@ from app.services.costs import RATES, overlap_m, schedule_cost
 
 # shortcut: tries every order (4 jobs = 24), use a smarter search before raising this.
 MAX_JOBS = 4
+MAX_DAYS_EARLIER = 30
 
 
 def recommend(new_job, other_jobs, rates=RATES, today=None):
@@ -19,6 +20,17 @@ def recommend(new_job, other_jobs, rates=RATES, today=None):
         return _result(new_job, jobs, filed, None, original, None,
                        f"{len(jobs)} jobs are linked here; at most {MAX_JOBS} can be compared.")
 
+    best = _best(jobs, filed, rates, today)
+    if best is None:
+        return _result(new_job, jobs, filed, None, original, None,
+                       _why_infeasible(jobs, filed, today))
+    starts, cost = best
+    return _result(new_job, jobs, filed, starts, original, cost, None,
+                   _one_call(jobs, filed, cost, rates, today))
+
+
+def _best(jobs, filed, rates, today):
+    """Cheapest (starts, cost) over every order, or None if no order fits."""
     best = None
     for order in permutations(range(len(jobs))):
         starts = _place(jobs, filed, order, today)
@@ -28,11 +40,35 @@ def recommend(new_job, other_jobs, rates=RATES, today=None):
         moved = sum(s != f for s, f in zip(starts, filed))
         if best is None or (cost["total"], moved) < best[0]:
             best = (cost["total"], moved), starts, cost
+    return best and best[1:]
 
-    if best is None:
-        return _result(new_job, jobs, filed, None, original, None,
-                       _why_infeasible(jobs, filed, today))
-    return _result(new_job, jobs, filed, best[1], original, best[2], None)
+
+def _one_call(jobs, filed, now, rates, today):
+    """The shortest move earlier, by one utility, that gets 80% of the best extra saving.
+
+    Only offered when it avoids cutting a new road. The utility has to agree, so it is
+    a request and never part of the recommended schedule.
+    """
+    options = []
+    for i, job in enumerate(jobs):
+        if job["kind"] != "dig" or _is_fixed(job, today):
+            continue
+        for days in range(1, min(MAX_DAYS_EARLIER, (filed[i] - today).days) + 1):
+            start = filed[i] - timedelta(days=days)
+            best = _best(jobs, filed[:i] + [start] + filed[i + 1:], rates, today)
+            if best and best[1]["restoration_cost"] < now["restoration_cost"]:
+                options.append({
+                    "id": job["id"],
+                    "dept": job["dept"],
+                    "days_earlier": days,
+                    "start": start.isoformat(),
+                    "extra_saving": now["total"] - best[1]["total"],
+                })
+    top = max((o["extra_saving"] for o in options), default=0)
+    if top <= 0:
+        return None
+    return min((o for o in options if o["extra_saving"] >= 0.8 * top),
+               key=lambda o: (o["days_earlier"], -o["extra_saving"]))
 
 
 def _start(job):
@@ -93,7 +129,7 @@ def _why_infeasible(jobs, filed, today):
     return "No dates fit: " + "; ".join(reasons) + "."
 
 
-def _result(new_job, jobs, filed, starts, original, recommended, problem):
+def _result(new_job, jobs, filed, starts, original, recommended, problem, one_call=None):
     rows = []
     for i, job in enumerate(jobs):
         row = {
@@ -125,11 +161,16 @@ def _result(new_job, jobs, filed, starts, original, recommended, problem):
                         for r in rows if r["waiting_days"]) + "."
             if moved else "Keep the filed dates. No cheaper schedule was found."
         )
+        if one_call:
+            to_contact = to_contact + [j for j in jobs if j["id"] == one_call["id"]]
+            message += (f" Or ask {one_call['dept']} to start {one_call['days_earlier']} days earlier,"
+                        f" on {one_call['start']}, to save more.")
     return {
         "status": status,
         "message": message,
         "contact": sorted({j["dept"] for j in to_contact if j["dept"] != new_job["dept"]}),
         "jobs": rows,
+        "one_call": one_call,
         "original": original,
         "recommended": recommended,
         "restoration_saving": recommended and original["restoration_cost"] - recommended["restoration_cost"],
