@@ -10,7 +10,7 @@ function roadMap(host, geo, roads, selected, warnings, choose) {
     <div class="zoom"><button aria-label="Zoom in">+</button><button aria-label="Zoom out">−</button>
       <button>All roads</button><button>Focus</button></div>
     <small>© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> · ODbL</small>
-    </div><figcaption>Blue: selected road · Orange: shared work section · Select a numbered road or use the index.</figcaption>`;
+    </div><figcaption><span class="legend-light">Blue</span><span class="legend-dark">Green</span>: selected road · Orange: shared work section · Select a numbered road or use the index.</figcaption>`;
   const svg = host.querySelector('svg');
   const ns = 'http://www.w3.org/2000/svg';
   function add(tag, attrs, label) {
@@ -30,7 +30,7 @@ function roadMap(host, geo, roads, selected, warnings, choose) {
     if (!pts) continue;
     const active = road.id === selected.id;
     const d = line(pts);
-    const path = add('path',{d,fill:'none',stroke:active?'var(--blue)':'var(--route)',
+    const path = add('path',{d,fill:'none',stroke:active?'var(--accent)':'var(--route)',
       'stroke-width':active?9:5,'vector-effect':'non-scaling-stroke'});
     const length = path.getTotalLength();
     if (active) {
@@ -55,8 +55,8 @@ function roadMap(host, geo, roads, selected, warnings, choose) {
   }
   const markers = pins.map(({road,active,point}) => {
     const g = add('g',{role:'button',tabindex:0,'aria-label':road.name,cursor:'pointer'});
-    g.append(add('circle',{r:15,stroke:'white','stroke-width':2,fill:active?'var(--pin)':'#344963'}));
-    g.append(add('text',{'text-anchor':'middle',y:5,fill:'white','font-size':14},road.id));
+    g.append(add('circle',{r:15,stroke:'var(--pin-label)','stroke-width':2,fill:active?'var(--pin)':'var(--pin-other)'}));
+    g.append(add('text',{'text-anchor':'middle',y:5,fill:'var(--pin-label)','font-size':14},road.id));
     g.onclick = () => choose(road.id);
     g.onkeydown = e => { if (e.key==='Enter' || e.key===' ') {e.preventDefault();choose(road.id);} };
     return {g,point,active};
@@ -107,5 +107,119 @@ function roadMap(host, geo, roads, selected, warnings, choose) {
   };
   svg.onpointerup = svg.onpointercancel = () => {drag=null;};
   paint();
-  return paint;
+  return onlineOption(host, routes, roads, selected, warnings, choose, paint);
+}
+
+// Convert the bundled OSM extract back to lat/lon using its documented projection.
+function section(points,from,to) {
+  const result=[];
+  let distance=0;
+  for(let i=1;i<points.length && distance<to;i++) {
+    const [x,y]=points[i-1], dx=points[i][0]-x, dy=points[i][1]-y;
+    const length=Math.hypot(dx,dy);
+    if(!length) continue;
+    function at(m) {
+      const t=(m-distance)/length;
+      return [13.05-(y+dy*t)/111150,80.2+(x+dx*t)/108460];
+    }
+    if(distance+length>from) {
+      if(!result.length) result.push(at(Math.max(from,distance)));
+      result.push(at(Math.min(to,distance+length)));
+    }
+    distance+=length;
+  }
+  return result;
+}
+
+let leafletReady;
+function loadLeaflet() {
+  if(!leafletReady) {
+    function asset(tag,file,hash) {
+      return new Promise((resolve,reject)=>{
+        const el=document.createElement(tag);
+        el.crossOrigin='anonymous';
+        el.integrity='sha256-'+hash;
+        el.onload=resolve;
+        el.onerror=reject;
+        const url='https://unpkg.com/leaflet@1.9.4/dist/leaflet.'+file;
+        if(tag==='link') { el.rel='stylesheet'; el.href=url; }
+        else el.src=url;
+        document.head.append(el);
+      });
+    }
+    leafletReady=Promise.all([
+      asset('link','css','p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY='),
+      asset('script','js','20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=')
+    ]).catch(e=>{leafletReady=null;throw e;});
+  }
+  return leafletReady;
+}
+
+function onlineOption(host,routes,roads,selected,warnings,choose,paint) {
+  const offline=host.querySelector('.map'), live=document.createElement('div');
+  const caption=host.querySelector('figcaption');
+  const original=Array.from(caption.childNodes);
+  const toggle=document.createElement('button'), note=document.createElement('small');
+  live.className='live-map';
+  live.hidden=true;
+  toggle.textContent='Load online map';
+  note.setAttribute('role','status');
+  host.prepend(live);
+  host.append(toggle,note);
+  let map,disposed=false,timer;
+  function clear() {
+    clearTimeout(timer);
+    map?.remove();
+    map=null;
+  }
+  function fallback(message='') {
+    clear();
+    live.hidden=true;
+    offline.hidden=false;
+    caption.replaceChildren(...original);
+    toggle.textContent='Load online map';
+    note.textContent=message;
+    paint();
+  }
+  toggle.onclick=async()=>{
+    if(map) return fallback();
+    toggle.disabled=true;
+    note.textContent=' Loading OpenStreetMap…';
+    try {
+      await loadLeaflet();
+      if(disposed) return;
+      live.hidden=false;
+      offline.hidden=true;
+      caption.textContent='Green: selected road · Orange: shared work section · Select a road or use the index.';
+      toggle.textContent='Use offline map';
+      map=L.map(live,{preferCanvas:true});
+      const tiles=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{
+        maxZoom:19,attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>'
+      });
+      const instance=map;
+      let loaded=false;
+      function check() {
+        if(!loaded && map===instance) fallback(' Tiles unavailable. Showing offline streets.');
+      }
+      timer=setTimeout(check,12000);
+      tiles.on('tileload',()=>{loaded=true;clearTimeout(timer);note.textContent='';});
+      tiles.on('load',()=>queueMicrotask(check));
+      tiles.addTo(map);
+      for(const r of roads) {
+        if(!routes[r.id]) continue;
+        const points=section(routes[r.id],0,r.length_m);
+        const active=r.id===selected.id;
+        const line=L.polyline(points,{color:active?'#006854':'#355498',weight:active?9:6}).addTo(map);
+        line.on('click',()=>choose(r.id));
+        if(active) map.fitBounds(line.getBounds(),{padding:[22,22],maxZoom:18});
+      }
+      for(const w of warnings) L.polyline(section(routes[selected.id],w.from_m,w.to_m),
+        {color:'#d94a00',weight:10,interactive:false}).addTo(map);
+    } catch {
+      if(!disposed) fallback(' Online map unavailable. Showing offline streets.');
+    } finally {toggle.disabled=false;}
+  };
+  const resize=()=>map?map.invalidateSize():paint();
+  resize.dispose=()=>{disposed=true;clear();};
+  return resize;
 }

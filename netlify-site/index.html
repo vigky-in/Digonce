@@ -82,20 +82,35 @@
     <label>Road<select name="road_id" required></select></label>
     <div class="pair">
       <label>Department<select name="dept"><option>Metrowater</option><option>Electricity</option><option>Corporation</option><option>Gas</option><option>Telecom</option></select></label>
-      <label>Work type<select name="kind"><option value="dig">Excavation</option><option value="lay">Resurfacing</option></select></label>
+      <label>Work type<select name="kind"><option value="dig">Dig a trench</option><option value="lay">Lay new road</option></select></label>
       <label>From (m)<input type="number" name="from_m" min="0" required></label>
       <label>To (m)<input type="number" name="to_m" min="1" required></label>
     </div>
     <small id="limits"></small>
     <div class="pair project-dates">
       <label>Start date<input name="start_date" type="date" required></label>
-      <label>Duration (days)<input name="days" type="number" min="1" max="365" value="2" required></label>
+      <label>End date<input name="end_date" type="date" required></label>
     </div>
     <label>Finish by (optional)<input type="date" name="finish_by"></label>
     <label><input type="checkbox" name="emergency"> Emergency · keep start date fixed</label>
     <p id="error" role="alert"></p>
     <button class="primary" id="submit">Save and check schedule</button>
   </form>
+</dialog>
+<dialog id="example" aria-labelledby="example-title">
+  <div class="tools"><h2 id="example-title">When should we pave?</h2>
+    <button id="dismiss" aria-label="Close example">×</button></div>
+  <p>Anna Nagar · 500 m sample section</p>
+  <div class="cutaway" aria-hidden="true">
+    <div class="slab"><i></i><i></i></div>
+  </div>
+  <label for="crew">Corporation · three-day paving window</label>
+  <input type="range" min="1" max="28" value="1" id="crew">
+  <div class="axis"><span>1 Feb</span><span>14 Feb</span><span>28 Feb</span></div>
+  <p id="window"></p>
+  <output id="estimate" for="crew"></output>
+  <p>Illustration only. Moving the start date leaves all filed jobs unchanged.</p>
+  <button id="best">Try 24 February</button>
 </dialog>
 </body>
 </html>

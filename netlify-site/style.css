@@ -8,7 +8,7 @@
   --control: #828c9a;
   --hover: #edf1f7;
   --selected: #e6eeff;
-  --blue: #164bc8;
+  --accent: #164bc8;
   --red: #aa3319;
   --green: #176448;
   --action: #164bc8;
@@ -20,34 +20,43 @@
   --route: #647c98;
   --overlap: #c44316;
   --pin: #164bc8;
+  --pin-other: #344963;
+  --pin-label: #ffffff;
   --track: #e4e9f1;
   --filed: #687588;
 }
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --surface: #11171f;
-  --panel: #19222d;
-  --ink: #eef3f9;
-  --grey: #bac6d5;
-  --rule: #374658;
-  --control: #738499;
-  --hover: #253447;
-  --selected: #1c324f;
-  --blue: #9ac4ff;
-  --red: #ffab93;
-  --green: #7ce1ba;
-  --action: #9ac4ff;
-  --action-hover: #bddaff;
-  --on-action: #091f3e;
-  --shade: #020609c2;
-  --canvas: #101a26;
-  --street: #415168;
-  --route: #829cb9;
-  --overlap: #ff904f;
-  --pin: #1853c0;
-  --track: #314052;
-  --filed: #bdc9d8;
+  --surface: #111b21;
+  --panel: #202c33;
+  --ink: #e9edef;
+  --grey: #b0bec5;
+  --rule: #35454c;
+  --control: #788b93;
+  --hover: #28373e;
+  --selected: #203c39;
+  --accent: #42d5ad;
+  --red: #ffa68d;
+  --green: #8de2be;
+  --action: #00a884;
+  --action-hover: #20bd99;
+  --on-action: #071b18;
+  --shade: #050b0fd1;
+  --canvas: #0b141a;
+  --street: #394b53;
+  --route: #879ba2;
+  --overlap: #ff975c;
+  --pin: #006b56;
+  --pin-other: #35474f;
+  --pin-label: #e9edef;
+  --notice: #172329;
+  --track: #34454c;
+  --filed: #b1bfc5;
 }
+[data-theme="dark"] header, [data-theme="dark"] dialog { background:var(--panel) }
+[data-theme="dark"] #mode { background:var(--notice); color:var(--grey) }
+[data-theme="dark"] .appearance { background:var(--surface) }
+[data-theme="dark"] .legend-light, [data-theme="light"] .legend-dark { display:none }
 * { box-sizing: border-box }
 [hidden] { display: none !important }
 body { background:var(--surface); margin: 0; color: var(--ink); font: 15px/1.45 "Helvetica Neue", Arial, sans-serif }
@@ -58,10 +67,10 @@ button:hover, tbody tr:hover { background: var(--hover) }
 header, nav, .brand, .tools, .job { display: flex; align-items: center }
 header { padding: 0 3vw; border-bottom: 1px solid var(--rule); gap: clamp(12px, 2.6vw, 44px) }
 .brand { font-weight: 750; font-size: 22px; letter-spacing: -1px; gap: 10px }
-.brand i { width: 24px; height: 23px; transform: skew(-23deg); background: repeating-linear-gradient(90deg,var(--blue) 0 6px,transparent 6px 9px) }
+.brand i { width: 24px; height: 23px; transform: skew(-23deg); background: repeating-linear-gradient(90deg,var(--accent) 0 6px,transparent 6px 9px) }
 nav { gap: 30px; font-size: 14px; color: var(--grey) }
 nav a { padding: 23px 0 20px; border-bottom: 3px solid transparent }
-nav a:hover, nav [aria-current] { color: var(--blue); border-color: currentColor }
+nav a:hover, nav [aria-current] { color: var(--accent); border-color: currentColor }
 .primary { background: var(--action); color: var(--on-action); border: 0; margin-left: auto; font-weight: 500 }
 .primary:hover { background: var(--action-hover) }
 #desk { display: grid; grid-template-columns: minmax(260px,24%) 1fr; min-height: calc(100vh - 126px) }
@@ -72,7 +81,7 @@ aside .caption { margin: 0 22px 16px }
 #search { margin: 0 6% 18px; width: 88% }
 #roads button { width: 100%; text-align: left; padding: 16px 22px; border: none; border-top: 1px solid var(--rule); border-radius: 0; background: transparent }
 #roads button:hover { background: var(--hover) }
-#roads [aria-pressed=true] { background: var(--selected); box-shadow: inset 3px 0 var(--blue); color: var(--blue) }
+#roads [aria-pressed=true] { background: var(--selected); box-shadow: inset 3px 0 var(--accent); color: var(--accent) }
 #roads b { display: block; font-size: 16px; margin-bottom: 3px }
 #roads small { font-size: 13px; color: var(--grey) }
 #roads p { padding: 0 20px }
@@ -100,7 +109,7 @@ figcaption { padding: 9px 12px; font-size: 12px; color: var(--grey); border-top:
 .road { padding: 6px 16px; font-weight: 600; font-size: 14px }
 .road small { display: block; color: var(--grey); font-weight: 400 }
 .bar { z-index: 1; background: var(--panel); padding: 7px; margin: 0 4px; border-bottom: 2px solid currentColor; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
-.Planned { color: var(--blue) }
+.Planned { color: var(--accent) }
 .Cleared { color: var(--green) }
 .Conflict { color: var(--red) }
 table { width: 100%; border-collapse: collapse; white-space: nowrap; text-align: left; font-size: 14px }
@@ -134,17 +143,17 @@ form p { font-size: 13px }
 .zoom { position:absolute; top:10px; left:10px; display:flex; gap:4px }
 .zoom button { padding:6px 10px }
 .map small { position:absolute; bottom:2px; right:2px; padding:2px 4px; background:var(--surface); font-size:11px }
-.map a, .tools a { color:var(--blue); text-decoration:underline }
+.map a, .tools a { color:var(--accent); text-decoration:underline }
 .job { width:100%; border:0; border-top:1px solid var(--rule); border-radius:0; text-align:left; padding:12px }
 .job small { display:block; font-size:12px; color:var(--grey); font-weight:400 }
-.job[aria-pressed=true] { background:var(--selected); box-shadow:inset 3px 0 var(--blue) }
+.job[aria-pressed=true] { background:var(--selected); box-shadow:inset 3px 0 var(--accent) }
 #plan { margin-top:25px }
 #plan p { margin:10px 0 }
 .comparison { border-top:1px solid var(--rule); padding:12px 0 }
 .lane { display:grid; grid-template-columns:74px 1fr 158px; align-items:center; gap:10px; margin:6px 0; font-size:13px }
 .lane div { position:relative; background:var(--track); height:10px; overflow:hidden }
 .lane i { position:absolute; height:100%; min-width:2px; background:var(--filed) }
-.lane + .lane i { background:var(--blue) }
+.lane + .lane i { background:var(--accent) }
 .lane small { text-align:right; font-size:12px }
 .pair { display:grid; grid-template-columns:1fr 1fr; gap:12px }
 .pair label, input, select { min-width:0; max-width:100% }
@@ -185,12 +194,12 @@ dialog { background:var(--surface); width:min(480px,96%); max-height:92vh; overf
 .appearance label > span { display:flex; align-items:center; justify-content:center; gap:6px; border-radius:4px; min-width:36px; min-height:34px; padding:0 10px; color:var(--grey); font-size:13px }
 .appearance svg { width:17px; height:17px; stroke:currentColor; fill:none; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round }
 .appearance label:hover > span { background:var(--hover) }
-.appearance input:checked + span { color:var(--blue); background:var(--selected); box-shadow:inset 0 0 0 1px currentColor; font-weight:600 }
-:focus-visible, .appearance input:focus-visible + span { outline:2px solid var(--blue); outline-offset:2px }
+.appearance input:checked + span { color:var(--accent); background:var(--selected); box-shadow:inset 0 0 0 1px currentColor; font-weight:600 }
+:focus-visible, .appearance input:focus-visible + span { outline:2px solid var(--accent); outline-offset:2px }
 #roads button:focus-visible, .job:focus-visible { outline-offset:-3px }
 #theme-note:not(:empty) { padding:8px 3vw; color:var(--ink); background:var(--panel) }
 #new { margin-left:0; white-space:nowrap }
-input, select { accent-color:var(--blue) }
+input, select { accent-color:var(--accent) }
 input::placeholder { color:var(--grey); opacity:1 }
 #mode button { margin:2px 0 }
 dialog { box-shadow:0 0 0 1px var(--rule), 0 14px 65px var(--shade) }
@@ -214,3 +223,21 @@ dialog { box-shadow:0 0 0 1px var(--rule), 0 14px 65px var(--shade) }
 @media (forced-colors: active) {
   .appearance input:checked + span { border:2px solid Highlight }
 }
+
+.live-map { height:clamp(260px,32vh,440px); isolation:isolate; color-scheme:light }
+figure [hidden] { display:none !important }
+figure > button { margin:8px 12px }
+.live-map .leaflet-control a { color:#143c69 }
+.live-map .leaflet-control-attribution { color:#222; background:#fff }
+
+.cutaway { height:165px; display:grid; place-items:center; perspective:650px; overflow:hidden; background:var(--canvas) }
+.slab { width:78%; height:85px; background:#45545b; position:relative; transform-style:preserve-3d; transform:rotateX(53deg) rotateZ(-12deg); border-block:5px solid #adb9b9 }
+.slab::before { content:""; position:absolute; inset:49% 0 auto; border-top:3px dashed #f7ecc2 }
+.slab::after { content:""; position:absolute; top:100%; width:100%; height:34px; transform-origin:top; transform:rotateX(-90deg); background:linear-gradient(#28353d 24%,#b89165 24% 60%,#856044 60%) }
+.slab i { position:absolute; left:20%; width:40%; top:0; height:100%; background:repeating-linear-gradient(110deg,#8c5026 0 9px,#ae6732 9px 18px); border-inline:3px solid #ffc966 }
+.slab i+i { left:70%; width:20% }
+[data-stage=clear] .slab i { display:none }
+[data-stage=blocked] .slab i { background:repeating-linear-gradient(45deg,#262a2c 0 8px,#ffcb57 8px 16px) }
+.axis { display:flex; justify-content:space-between; font-size:12px; color:var(--grey) }
+#crew { padding:0; margin-bottom:0 }
+#estimate { font-weight:600; display:block; min-height:3em }
