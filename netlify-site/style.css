@@ -1,0 +1,216 @@
+:root {
+  color-scheme: light;
+  --surface: #ffffff;
+  --panel: #f5f7fa;
+  --ink: #202326;
+  --grey: #545e6e;
+  --rule: #d9dfe7;
+  --control: #828c9a;
+  --hover: #edf1f7;
+  --selected: #e6eeff;
+  --blue: #164bc8;
+  --red: #aa3319;
+  --green: #176448;
+  --action: #164bc8;
+  --action-hover: #103b9d;
+  --on-action: #ffffff;
+  --shade: #101b2475;
+  --canvas: #f3f5f7;
+  --street: #c5ced9;
+  --route: #647c98;
+  --overlap: #c44316;
+  --pin: #164bc8;
+  --track: #e4e9f1;
+  --filed: #687588;
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --surface: #11171f;
+  --panel: #19222d;
+  --ink: #eef3f9;
+  --grey: #bac6d5;
+  --rule: #374658;
+  --control: #738499;
+  --hover: #253447;
+  --selected: #1c324f;
+  --blue: #9ac4ff;
+  --red: #ffab93;
+  --green: #7ce1ba;
+  --action: #9ac4ff;
+  --action-hover: #bddaff;
+  --on-action: #091f3e;
+  --shade: #020609c2;
+  --canvas: #101a26;
+  --street: #415168;
+  --route: #829cb9;
+  --overlap: #ff904f;
+  --pin: #1853c0;
+  --track: #314052;
+  --filed: #bdc9d8;
+}
+* { box-sizing: border-box }
+[hidden] { display: none !important }
+body { background:var(--surface); margin: 0; color: var(--ink); font: 15px/1.45 "Helvetica Neue", Arial, sans-serif }
+a { color: inherit; text-decoration: none }
+button, input, select { font: inherit; font-size: 14px; color: inherit; background: var(--surface); padding: 9px 13px; border: 1px solid var(--control); border-radius: 4px }
+button, select { cursor: pointer }
+button:hover, tbody tr:hover { background: var(--hover) }
+header, nav, .brand, .tools, .job { display: flex; align-items: center }
+header { padding: 0 3vw; border-bottom: 1px solid var(--rule); gap: clamp(12px, 2.6vw, 44px) }
+.brand { font-weight: 750; font-size: 22px; letter-spacing: -1px; gap: 10px }
+.brand i { width: 24px; height: 23px; transform: skew(-23deg); background: repeating-linear-gradient(90deg,var(--blue) 0 6px,transparent 6px 9px) }
+nav { gap: 30px; font-size: 14px; color: var(--grey) }
+nav a { padding: 23px 0 20px; border-bottom: 3px solid transparent }
+nav a:hover, nav [aria-current] { color: var(--blue); border-color: currentColor }
+.primary { background: var(--action); color: var(--on-action); border: 0; margin-left: auto; font-weight: 500 }
+.primary:hover { background: var(--action-hover) }
+#desk { display: grid; grid-template-columns: minmax(260px,24%) 1fr; min-height: calc(100vh - 126px) }
+aside { background: var(--panel); border-right: 1px solid var(--rule); padding: 32px 0 }
+.caption, footer, .code, .stamp { font: 12px/1.5 Menlo, Consolas, monospace; color: var(--grey) }
+.caption { text-transform: uppercase; letter-spacing: 1px }
+aside .caption { margin: 0 22px 16px }
+#search { margin: 0 6% 18px; width: 88% }
+#roads button { width: 100%; text-align: left; padding: 16px 22px; border: none; border-top: 1px solid var(--rule); border-radius: 0; background: transparent }
+#roads button:hover { background: var(--hover) }
+#roads [aria-pressed=true] { background: var(--selected); box-shadow: inset 3px 0 var(--blue); color: var(--blue) }
+#roads b { display: block; font-size: 16px; margin-bottom: 3px }
+#roads small { font-size: 13px; color: var(--grey) }
+#roads p { padding: 0 20px }
+#sheet, #records { min-width: 0; width: 100%; max-width: 1250px; margin: 0 auto; padding: 34px 4vw 50px }
+h1 { font-size: clamp(34px,4vw,55px); line-height: 1.1; letter-spacing: -.055em; margin: 10px 0 8px; font-weight: 550 }
+h2 { margin: 0; font-size: 19px; letter-spacing: -.5px; font-weight: 550 }
+p { color: var(--grey); margin: 0 0 20px }
+.tools { justify-content: space-between; gap: 12px; flex-wrap: wrap; margin: 26px 0 14px }
+figure { margin: 24px 0 32px; border-block: 1px solid var(--rule); background: var(--panel) }
+figure svg { display: block; width: 100%; height: auto }
+figcaption { padding: 9px 12px; font-size: 12px; color: var(--grey); border-top: 1px solid var(--rule) }
+.job { border-top: 1px solid var(--rule); gap: 20px; padding: 18px 0 }
+.job b { display: block; font-size: 16px }
+.job .dates { margin-left: auto; font-variant-numeric: tabular-nums }
+.job .status { width: 92px; text-align: right }
+.review { color: var(--red); font-weight: 500; display: block; padding: 15px 0; border-top: 1px solid currentColor }
+.review:hover { text-decoration: underline }
+.scroll { overflow-x: auto }
+#grid { min-width: 770px; border: 1px solid var(--rule) }
+.row { display: grid; grid-template-columns: 21% repeat(7,1fr); align-items: center; min-height: 62px; border-top: 1px solid var(--rule) }
+.row:first-child { min-height: 44px; background: var(--panel); border: none }
+.row > * { grid-row: 1 }
+.cell { height: 100%; display: grid; place-items: center; border-left: 1px solid var(--rule); font-size: 13px }
+.weekend { background: var(--panel) }
+.road { padding: 6px 16px; font-weight: 600; font-size: 14px }
+.road small { display: block; color: var(--grey); font-weight: 400 }
+.bar { z-index: 1; background: var(--panel); padding: 7px; margin: 0 4px; border-bottom: 2px solid currentColor; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+.Planned { color: var(--blue) }
+.Cleared { color: var(--green) }
+.Conflict { color: var(--red) }
+table { width: 100%; border-collapse: collapse; white-space: nowrap; text-align: left; font-size: 14px }
+td, th { padding: 13px 16px; border-bottom: 1px solid var(--rule) }
+th { background: var(--panel); color: var(--grey); font-size: 13px; font-weight: 500 }
+footer { border-top: 1px solid var(--rule); padding: 18px 3vw }
+dialog { width: min(420px,94%); border: 0; border-radius: 6px; padding: 24px; color: var(--ink) }
+dialog::backdrop { background: var(--shade) }
+dialog .tools { margin-top: 0 }
+label, form select, input { display: block; width: 100%; margin: 6px 0 14px }
+form p { font-size: 13px }
+@media(max-width: 760px) {
+  header { flex-wrap: wrap; gap: 0; padding: 12px 4% 0 }
+  nav { order: 3; width: 100%; gap: 5px; justify-content: space-between }
+  nav a { padding: 14px 0 10px }
+  #desk { display: block }
+  aside { padding: 12px 0 0; border: 0 }
+  aside .caption { display: none }
+  #search { margin: 0 4% 10px; width: 92% }
+  #roads { display: flex; overflow-x: auto }
+  #roads button { min-width: 140px; padding: 10px 14px }
+  #sheet { padding-top: 22px }
+  .job { flex-wrap: wrap; gap: 8px; font-size: 13px }
+  .job .status { width: auto; margin-left: auto }
+  .job .dates { order: 3; width: 100% }
+  figure svg { min-width: 570px }
+}
+#mode { background:var(--selected); padding:8px 3vw; color:var(--ink); font-size:13px }
+.map { position:relative; background:var(--canvas) }
+.map svg { width:100%; height:clamp(260px,32vh,440px); min-width:0; touch-action:none; cursor:grab }
+.zoom { position:absolute; top:10px; left:10px; display:flex; gap:4px }
+.zoom button { padding:6px 10px }
+.map small { position:absolute; bottom:2px; right:2px; padding:2px 4px; background:var(--surface); font-size:11px }
+.map a, .tools a { color:var(--blue); text-decoration:underline }
+.job { width:100%; border:0; border-top:1px solid var(--rule); border-radius:0; text-align:left; padding:12px }
+.job small { display:block; font-size:12px; color:var(--grey); font-weight:400 }
+.job[aria-pressed=true] { background:var(--selected); box-shadow:inset 3px 0 var(--blue) }
+#plan { margin-top:25px }
+#plan p { margin:10px 0 }
+.comparison { border-top:1px solid var(--rule); padding:12px 0 }
+.lane { display:grid; grid-template-columns:74px 1fr 158px; align-items:center; gap:10px; margin:6px 0; font-size:13px }
+.lane div { position:relative; background:var(--track); height:10px; overflow:hidden }
+.lane i { position:absolute; height:100%; min-width:2px; background:var(--filed) }
+.lane + .lane i { background:var(--blue) }
+.lane small { text-align:right; font-size:12px }
+.pair { display:grid; grid-template-columns:1fr 1fr; gap:12px }
+.pair label, input, select { min-width:0; max-width:100% }
+input[type=checkbox] { display:inline; width:auto; margin:0 }
+form input, form select { margin-bottom:0 }
+#error, .Coordination { color:var(--red) }
+dialog { background:var(--surface); width:min(480px,96%); max-height:92vh; overflow:auto }
+@media(max-width:760px) {
+  #roads button { min-width:155px }
+  .lane { grid-template-columns:65px 1fr; gap:3px }
+  .lane small { grid-column:2 }
+  .job .dates { width:100% }
+  .job { padding:10px 6px }
+  .tools button { padding:8px }
+  dialog { padding:16px }
+  #sheet, #records { padding-inline:4vw }
+}
+@media(max-width:760px) {
+  .zoom { position:static; order:-1; padding:6px; background:var(--panel) }
+  .map { display:flex; flex-direction:column }
+  #roads button { flex:0 0 166px; width:auto }
+}
+@media(min-width:761px) and (max-width:990px) {
+  .job { flex-wrap:wrap; gap:8px }
+  .job .dates { order:3; width:100% }
+  .job .status { margin-left:auto }
+}
+/* Leave room for Firefox's native date segments and calendar button. */
+@media (max-width: 480px) {
+  dialog .project-dates { grid-template-columns: minmax(0, 1fr); gap: 0 }
+  dialog input[type="date"] { width: 100%; padding-inline: 8px }
+}
+
+/* Native radio buttons supply arrow-key navigation and checked state. */
+.appearance { display:flex; margin-left:auto; background:var(--panel); border:1px solid var(--rule); border-radius:7px; padding:3px }
+.appearance label { margin:0; position:relative; width:auto; cursor:pointer }
+.appearance input { position:absolute; width:1px; height:1px; margin:0; padding:0; opacity:0 }
+.appearance label > span { display:flex; align-items:center; justify-content:center; gap:6px; border-radius:4px; min-width:36px; min-height:34px; padding:0 10px; color:var(--grey); font-size:13px }
+.appearance svg { width:17px; height:17px; stroke:currentColor; fill:none; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round }
+.appearance label:hover > span { background:var(--hover) }
+.appearance input:checked + span { color:var(--blue); background:var(--selected); box-shadow:inset 0 0 0 1px currentColor; font-weight:600 }
+:focus-visible, .appearance input:focus-visible + span { outline:2px solid var(--blue); outline-offset:2px }
+#roads button:focus-visible, .job:focus-visible { outline-offset:-3px }
+#theme-note:not(:empty) { padding:8px 3vw; color:var(--ink); background:var(--panel) }
+#new { margin-left:0; white-space:nowrap }
+input, select { accent-color:var(--blue) }
+input::placeholder { color:var(--grey); opacity:1 }
+#mode button { margin:2px 0 }
+dialog { box-shadow:0 0 0 1px var(--rule), 0 14px 65px var(--shade) }
+@media (max-width: 1040px) {
+  .appearance span span { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%) }
+  .appearance label > span { padding:0 }
+  nav { gap:16px }
+}
+@media (max-width: 760px) {
+  header { justify-content:space-between }
+  .appearance { margin:0 }
+  nav { gap:4px }
+}
+@media (max-width: 410px) {
+  .brand { font-size:19px; gap:6px }
+  .brand i { width:16px; height:19px }
+  .appearance label > span { min-width:32px }
+  #new { padding:11px 9px }
+  #new span { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%) }
+}
+@media (forced-colors: active) {
+  .appearance input:checked + span { border:2px solid Highlight }
+}
