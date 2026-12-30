@@ -20,27 +20,38 @@ def recommend(new_job, other_jobs, rates=RATES, today=None):
         return _result(new_job, jobs, filed, None, original, None,
                        f"{len(jobs)} jobs are linked here; at most {MAX_JOBS} can be compared.")
 
-    best = _best(jobs, filed, rates, today)
-    if best is None:
+    schedules = _schedules(jobs, filed, rates, today)
+    if not schedules:
         return _result(new_job, jobs, filed, None, original, None,
                        _why_infeasible(jobs, filed, today))
-    starts, cost = best
+    starts, cost = schedules[0]
     return _result(new_job, jobs, filed, starts, original, cost, None,
-                   _one_call(jobs, filed, cost, rates, today))
+                   _one_call(jobs, filed, cost, rates, today), schedules)
 
 
-def _best(jobs, filed, rates, today):
-    """Cheapest (starts, cost) over every order, or None if no order fits."""
-    best = None
+def _schedules(jobs, filed, rates, today):
+    """Every order that fits, as distinct (starts, cost) pairs, cheapest first."""
+    found = {}
     for order in permutations(range(len(jobs))):
         starts = _place(jobs, filed, order, today)
-        if starts is None:
-            continue
-        cost = schedule_cost(jobs, starts, filed, rates)
-        moved = sum(s != f for s, f in zip(starts, filed))
-        if best is None or (cost["total"], moved) < best[0]:
-            best = (cost["total"], moved), starts, cost
-    return best and best[1:]
+        if starts:
+            found[tuple(starts)] = schedule_cost(jobs, starts, filed, rates)
+    return sorted(found.items(), key=lambda item: (
+        item[1]["total"], sum(s != f for s, f in zip(item[0], filed))))
+
+
+def _price_range(schedules):
+    """Waiting prices per day between which the first schedule stays the cheapest."""
+    best = schedules[0][1]
+    low, high = 0, None
+    for _, other in schedules[1:]:
+        repair = other["restoration_cost"] - best["restoration_cost"]
+        days = best["waiting_days"] - other["waiting_days"]
+        if days > 0:
+            high = repair // days if high is None else min(high, repair // days)
+        elif days < 0:
+            low = max(low, -(-repair // days))
+    return {"from": low, "to": high}
 
 
 def _one_call(jobs, filed, now, rates, today):
@@ -55,14 +66,14 @@ def _one_call(jobs, filed, now, rates, today):
             continue
         for days in range(1, min(MAX_DAYS_EARLIER, (filed[i] - today).days) + 1):
             start = filed[i] - timedelta(days=days)
-            best = _best(jobs, filed[:i] + [start] + filed[i + 1:], rates, today)
-            if best and best[1]["restoration_cost"] < now["restoration_cost"]:
+            schedules = _schedules(jobs, filed[:i] + [start] + filed[i + 1:], rates, today)
+            if schedules and schedules[0][1]["restoration_cost"] < now["restoration_cost"]:
                 options.append({
                     "id": job["id"],
                     "dept": job["dept"],
                     "days_earlier": days,
                     "start": start.isoformat(),
-                    "extra_saving": now["total"] - best[1]["total"],
+                    "extra_saving": now["total"] - schedules[0][1]["total"],
                 })
     top = max((o["extra_saving"] for o in options), default=0)
     if top <= 0:
@@ -129,7 +140,7 @@ def _why_infeasible(jobs, filed, today):
     return "No dates fit: " + "; ".join(reasons) + "."
 
 
-def _result(new_job, jobs, filed, starts, original, recommended, problem, one_call=None):
+def _result(new_job, jobs, filed, starts, original, recommended, problem, one_call=None, schedules=()):
     rows = []
     for i, job in enumerate(jobs):
         row = {
@@ -171,6 +182,8 @@ def _result(new_job, jobs, filed, starts, original, recommended, problem, one_ca
         "contact": sorted({j["dept"] for j in to_contact if j["dept"] != new_job["dept"]}),
         "jobs": rows,
         "one_call": one_call,
+        "compared": [{"starts": [s.isoformat() for s in starts], **cost} for starts, cost in schedules],
+        "waiting_price_range": _price_range(schedules) if schedules else None,
         "original": original,
         "recommended": recommended,
         "restoration_saving": recommended and original["restoration_cost"] - recommended["restoration_cost"],

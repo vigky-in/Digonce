@@ -1,7 +1,8 @@
 """Estimated cost of a schedule. All rates are estimates, not current government prices."""
 
 RATES = {
-    # 3.5 m relaid width x Rs 440 per m2, from the Corporation's 2020-21 rate list.
+    # 3.5 m relaid width x Rs 440 per m2: item 8 (interior roads, with milling) of
+    # https://chennaicorporation.gov.in/RoadCut/Rates.pdf, 2020-21.
     "restoration_per_m": 1540,
     # A guess, so that waiting is never treated as free. Agree on a value before the demo.
     "waiting_per_day": 2000,

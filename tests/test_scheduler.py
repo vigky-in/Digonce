@@ -118,21 +118,92 @@ def test_no_call_when_it_would_not_save_a_road_or_would_start_in_the_past():
     assert run(road, {**WATER, "emergency": True})["one_call"] is None
 
 
+def test_one_call_is_the_shortest_request_worth_most_of_the_saving():
+    road = {**ROAD, "finish_by": "2027-02-10"}
+    call = lambda water, **kw: run(road, {**WATER, "start_date": water}, **kw)["one_call"]
+    assert call("2027-02-04")["days_earlier"] == 1
+    assert call("2027-03-05")["days_earlier"] == 30
+    assert call("2027-03-06") is None  # more than 30 days is too much to ask
+    # Twelve days would be enough, but gets only 55% of the saving at this price.
+    pricey = call("2027-02-15", rates={**RATES, "waiting_per_day": 20_000})
+    assert (pricey["days_earlier"], pricey["extra_saving"]) == (16, 248_000)
+
+
+def test_one_call_can_ask_for_today():
+    road = {**ROAD, "start_date": "2027-01-05", "finish_by": "2027-01-08"}
+    assert run(road, {**WATER, "start_date": "2027-01-10"})["one_call"]["start"] == "2027-01-01"
+
+
+def test_exactly_four_jobs_are_compared_and_one_shared_metre_links_them():
+    digs = [job(i, f"D{i}", "dig", "2027-03-01", 2, i, i + 101) for i in (100, 200, 300)]
+    r = run(digs[0], *digs[1:], ROAD)
+    assert r["status"] == "reschedule" and len(r["jobs"]) == 4
+    assert len(run(digs[0], digs[1])["jobs"]) == 2
+
+
+def test_saving_counts_only_the_metres_the_road_covers():
+    r = run(ROAD, {**WATER, "from_m": 400, "to_m": 600})
+    assert r["recommended"]["restoration_cost"] == 154_000
+    assert r["restoration_saving"] == 154_000
+
+
+def test_nothing_moves_when_moving_gains_nothing():
+    later = job(4, "Gas", "dig", "2027-03-01", 2, 100, 300)
+    assert run(later, WATER, rates={**RATES, "waiting_per_day": 0})["status"] == "keep"
+
+
+def random_jobs(rng):
+    jobs = []
+    for i in range(3):
+        a = rng.randrange(0, 4)
+        start = TODAY + timedelta(days=rng.randrange(5))
+        extra = {}
+        if rng.random() < .25:
+            extra["emergency"] = True
+        elif rng.random() < .3:
+            extra["finish_by"] = (start + timedelta(days=rng.randrange(8))).isoformat()
+        jobs.append(job(i, f"D{i}", rng.choice(["dig", "lay"]), start.isoformat(),
+                        rng.randint(1, 3), a, a + rng.randint(1, 4), **extra))
+    return jobs
+
+
+def test_compares_every_order_and_says_how_wrong_the_waiting_price_can_be():
+    r = run(WATER, ROAD, POWER)
+    assert [c["total"] for c in r["compared"]] == [46_000, 194_000, 378_000, 462_000]
+    assert r["compared"][0]["starts"] == [j["recommended_start"] for j in r["jobs"]]
+    # 4,62,000 of repairs / 23 days: ten times our guess before the advice changes.
+    assert r["waiting_price_range"] == {"from": 0, "to": 20_086}
+
+
+def test_advice_changes_exactly_outside_the_waiting_price_range():
+    rng = random.Random(2)
+    edges = 0
+    for _ in range(600):
+        jobs = random_jobs(rng)
+        at = lambda price: run(jobs[0], *jobs[1:], rates={"restoration_per_m": 100, "waiting_per_day": price})
+        got = at(60)
+        if got["status"] == "manual":
+            continue
+        plan, span = got["recommended"], got["waiting_price_range"]
+        still_best = lambda price: at(price)["recommended"]["total"] == (
+            plan["restoration_cost"] + plan["waiting_days"] * price)
+        assert span["from"] <= 60 and still_best(span["from"])
+        if span["from"]:
+            edges += 1
+            assert not still_best(span["from"] - 1)
+        if span["to"] is None:
+            assert still_best(10**9)
+        else:
+            edges += 1
+            assert span["to"] >= 60 and still_best(span["to"]) and not still_best(span["to"] + 1)
+    assert edges > 50
+
+
 def test_matches_trying_every_day():
     rng = random.Random(1)
     rates = {"restoration_per_m": 100, "waiting_per_day": 60}
     for _ in range(150):
-        jobs = []
-        for i in range(3):
-            a = rng.randrange(0, 4)
-            start = TODAY + timedelta(days=rng.randrange(5))
-            extra = {}
-            if rng.random() < .25:
-                extra["emergency"] = True
-            elif rng.random() < .3:
-                extra["finish_by"] = (start + timedelta(days=rng.randrange(8))).isoformat()
-            jobs.append(job(i, f"D{i}", rng.choice(["dig", "lay"]), start.isoformat(),
-                            rng.randint(1, 3), a, a + rng.randint(1, 4), **extra))
+        jobs = random_jobs(rng)
         got = run(jobs[0], *jobs[1:], rates=rates)
         group = [next(j for j in jobs if j["id"] == row["id"]) for row in got["jobs"]]
         filed = [date.fromisoformat(j["start_date"]) for j in group]

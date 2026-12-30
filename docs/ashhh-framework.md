@@ -28,6 +28,7 @@
 - [x] Restoration cost and waiting days
 - [x] Recommendation and department to contact
 - [x] The one phone call that saves the most
+- [x] Every order compared, and how wrong the waiting price can be
 
 ### Day 3: Integration
 - [x] Emergencies, finish-by dates and "no dates fit"
@@ -57,7 +58,8 @@
 
 - **Is this the best schedule?** It is the best candidate under our rules and rates. Tests compare it with trying every day on 150 random cases.
 - **Why would a department wait?** Waiting has a price. If waiting costs more than the repair, we say keep the dates.
-- **Are the savings real?** They are estimates. The repair rate comes from the 2020-21 list, and the waiting price is our assumption.
+- **Are the savings real?** They are estimates. The repair rate is item 8 of the Corporation's 2020-21 list (Rs 440 per m2) x 3.5 m width. The waiting price is our assumption.
+- **What if your waiting price is wrong?** In the Anna Nagar example the advice stays the same up to Rs 20,086 a day, ten times our guess. The app works this limit out for every case.
 - **What about a burst pipe?** Emergencies are never delayed. Other jobs move around them.
 
 ## Done when
