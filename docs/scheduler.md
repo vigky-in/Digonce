@@ -1,4 +1,4 @@
-# Scheduler and costs (Member 2)
+# Scheduler and costs (Ashhh)
 
 Call this from the API after a job is submitted:
 
