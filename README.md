@@ -19,12 +19,25 @@ py -3 -m venv .venv
 
 On macOS or Linux use `python3` for the first command and `.venv/bin/python` for the rest.
 Open [Swagger UI](http://127.0.0.1:8000/docs) to exercise the API.
-The [home page](http://127.0.0.1:8000/) serves the files in `frontend/`.
-The original scheduler branch's page uses sample data. To test the API-enabled
-frontend, use Gautham's build with `DIGONCE_MODE` set to `'team'` and
-`DIGONCE_API` set to `'/api'`. You can set `DIGONCE_FRONTEND` to the absolute
-path of that build's static folder before launching the server. Only point it
-at a folder containing files meant to be served.
+The home page at [http://127.0.0.1:8000](http://127.0.0.1:8000/) serves Gautham's
+API-enabled UI from `frontend/` and the FastAPI backend from the same server.
+No separate frontend server is required.
+
+The UI is configured in `frontend/config.js` with `DIGONCE_API = '/api'` and
+`DIGONCE_MODE = 'team'`. Keep that mode for local and team API testing. The UI
+loads `/api/roads`, `/api/jobs`, and `/api/planning-date`, submits new work to
+`POST /api/jobs`, and shows the returned conflicts and recommended schedule.
+The `DIGONCE_FRONTEND` environment variable can point the server at another
+static frontend folder when needed; only point it at a folder containing the
+files intended to be served.
+
+To keep local rehearsal data separate, set `DIGONCE_DB` before starting the
+server:
+
+```powershell
+$env:DIGONCE_DB = "C:\path\to\digonce-rehearsal.db"
+.\.venv\Scripts\python.exe -m uvicorn app.main:app --reload
+```
 
 ## API and demo
 
@@ -34,6 +47,7 @@ even if there is a conflict. Recommendations leave the filed dates unchanged.
 
 | Request | Result |
 | --- | --- |
+| GET /api/planning-date | Today's planning date, used to set the frontend default |
 | GET /api/roads | Road IDs, names and lengths in metres |
 | GET /api/jobs | Saved jobs ordered by start date |
 | POST /api/jobs | HTTP 201 with `job`, `conflicts` and `recommendation`. Invalid requests return 422 without saving. |
@@ -60,3 +74,22 @@ To rehearse again without overwriting saved jobs, stop the server, set
 The live scheduler respects today's date, so advance the sample dates together
 once the first job starts. Tests use a fixed planning date and temporary databases.
 Keep this demo on localhost. There is no login or access control.
+
+## Team workflow
+
+Start personal work from `integration/frontend-backend`:
+
+```text
+git switch integration/frontend-backend
+git pull
+git switch -c <personal-name>/<frontend-or-backend>
+```
+
+- Frontend contributors edit `frontend/` and keep `DIGONCE_MODE = 'team'` and
+  `DIGONCE_API = '/api'`.
+- Backend contributors edit `app/`, `data/`, or `tests/` as needed.
+- Run the relevant tests and verify the local page at
+  `http://127.0.0.1:8000/` plus the API at `http://127.0.0.1:8000/docs`.
+- Push the personal branch to its origin remote and open a pull request back
+  to `integration/frontend-backend`. Do not merge or push integration changes
+  directly to the default branch.

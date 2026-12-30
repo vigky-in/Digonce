@@ -24,6 +24,7 @@ def api(tmp_path, monkeypatch):
     monkeypatch.setattr(database, "PATH", tmp_path / "test.db")
     monkeypatch.setattr(models, "date", DemoDate)
     monkeypatch.setattr(scheduler, "date", DemoDate)
+    monkeypatch.setattr("app.main.date", DemoDate)
     with TestClient(app) as client:
         yield client
 
@@ -32,6 +33,12 @@ def test_page_and_sample_data_load(api):
     assert "DigOnce" in api.get("/").text
     assert len(api.get("/api/roads").json()) == 5
     assert len(api.get("/api/jobs").json()) == 4
+
+
+def test_planning_date_matches_api_validation(api):
+    assert api.get("/api/planning-date").json() == {"today": "2027-01-01"}
+    response = api.post("/api/jobs", json={**WATER, "start_date": "2027-01-01"})
+    assert response.status_code == 201
 
 
 def test_anna_nagar_demo(api):

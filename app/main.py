@@ -1,5 +1,6 @@
 import os
 from contextlib import closing
+from datetime import date
 
 from fastapi import FastAPI, HTTPException
 from fastapi.staticfiles import StaticFiles
@@ -10,6 +11,11 @@ from app.services.conflicts import find_conflicts
 from app.services.scheduler import recommend
 
 app = FastAPI(title="DigOnce", description="Simulated roadworks and estimated savings.")
+
+
+@app.get("/api/planning-date")
+def planning_date():
+    return {"today": date.today().isoformat()}
 
 
 @app.get("/api/roads")
