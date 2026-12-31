@@ -149,6 +149,7 @@ form p { font-size: 13px }
 .job[aria-pressed=true] { background:var(--selected); box-shadow:inset 3px 0 var(--accent) }
 #plan { margin-top:25px }
 #plan p { margin:10px 0 }
+#plan .saving b { display:block; color:var(--ink); font-size:32px; font-weight:550; line-height:1.2; letter-spacing:-.03em; font-variant-numeric:tabular-nums }
 .comparison { border-top:1px solid var(--rule); padding:12px 0 }
 .lane { display:grid; grid-template-columns:74px 1fr 158px; align-items:center; gap:10px; margin:6px 0; font-size:13px }
 .lane div { position:relative; background:var(--track); height:10px; overflow:hidden }
