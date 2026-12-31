@@ -238,9 +238,23 @@ function planText(host,plan) {
     host.append(p);
   }
   if(plan.contact.length) line('Contact '+plan.contact.join(', '));
+  if(plan.status==='manual') return;
   const call=plan.one_call;
-  if(call && plan.status!=='manual') line(`Ask ${call.dept} to start ${call.days_earlier} days earlier on ${shortDate(call.start)} to save an estimated ${money(call.extra_saving)} more.`);
+  if(call) line(`Ask ${call.dept} to start ${call.days_earlier} days earlier on ${shortDate(call.start)} to save an estimated ${money(call.extra_saving)} more.`);
 
+  // The API gives inclusive daily rates. A null upper bound means no ceiling.
+  const range=plan.waiting_price_range;
+  if(!range || !Number.isFinite(range.from) || range.from<0) return;
+  const {from,to}=range;
+  if(to!==null && (!Number.isFinite(to) || to<from)) return;
+  if(from===0 && to===null) {
+    line('This plan stays among the cheapest options at any non-negative daily waiting cost.');
+    return;
+  }
+  let rates=money(from);
+  if(to===null) rates+=' or more';
+  else if(to!==from) rates+='–'+money(to);
+  line(`This plan stays among the cheapest options when waiting costs ${rates} per day.`);
 }
 
 function scenario(n) {
