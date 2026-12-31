@@ -27,12 +27,12 @@
 - [x] Schedule generation
 - [x] Restoration cost and waiting days
 - [x] Recommendation and department to contact
-- [x] The one phone call that saves the most
+- [x] The shortest phone call that gets most of the extra saving
 - [x] The cheapest orders compared, and how wrong the waiting price can be
 
 ### Day 3: Integration
 - [x] Emergencies, finish-by dates and "no dates fit"
-- [ ] With Member 1: the API calls `recommend()` and returns its result
+- [x] With Member 1: the API calls `recommend()` and returns its result
 - [ ] With Member 3: the timeline, savings and contact show the same numbers as the tests
 - [ ] Freeze features
 
