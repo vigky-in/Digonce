@@ -203,7 +203,7 @@ export function createScene(canvas) {
     // big screens are drawn softer while moving and sharp when still; true if the size changed
     moving(on) {
       if (!on) renderer.shadowMap.needsUpdate = true;
-      const [w, h] = frame, fit = px => Math.sqrt(px / (w * h)), r = Math.min(dpr, on ? Math.max(.6, fit(7.6e5)) : Math.max(1, fit(2.2e6))); if (r === ratio) return false;
+      const [w, h] = frame, fit = px => Math.sqrt(px / (w * h)), r = Math.min(dpr, on ? Math.max(.5, fit(5.6e5)) : Math.max(1, fit(2.2e6))); if (r === ratio) return false;
       ratio = r; renderer.setPixelRatio(r); renderer.setSize(w, h, false); film.resize(Math.floor(w * r), Math.floor(h * r)); return true;
     },
     // screen position in pixels of a point u along the road on a layer
