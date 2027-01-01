@@ -37,7 +37,7 @@ function rows() {
   $('axis').innerHTML = ticks.join('');
   $('calls').innerHTML = plan.jobs.filter(j => j.kind === 'dig').map(j => `<div class="call" id="c-${j.id}">Cut by ${esc(j.dept)}</div>`).join('');
   const on = (l, names, none) => [...new Set(plan.jobs.filter(j => j.kind === 'dig' && LAYER[j.dept] === l).map(j => names[j.dept]))].join(', ') || none;
-  $('l-power').textContent = on('power', { Electricity: 'Power', Telecom: 'Telecom' }, 'Power'); $('l-water').textContent = on('water', { Metrowater: 'Water', Gas: 'Gas', Corporation: 'Drain' }, 'Water'); $('l-map').textContent = road.name;
+  $('l-power').textContent = on('power', { Electricity: 'Power', Telecom: 'Telecom' }, 'Power'); $('l-water').textContent = on('water', { Metrowater: 'Water', Gas: 'Gas', Corporation: 'Drain' }, 'Water');
 }
 const number = $('result'); let counting;
 function count(to, text) {
@@ -47,7 +47,7 @@ function count(to, text) {
 function words(quiet) {
   const cuts = plan.jobs.filter(j => cutsRoad(j, plan.jobs, key)).length, fixed = key === 'proposed', bad = cuts > 0 || clash(plan.jobs, key) || plan.manual;
   root.classList.toggle('fixed', fixed); root.classList.toggle('bad', bad);
-  const say = () => { spell($('road'), road.name + ','); $('road').parentElement.classList.toggle('long', road.name.length > 13); spell($('verdict'), cuts ? `cut ${times(cuts)}.` : clash(plan.jobs, key) ? 'two crews at once.' : fixed ? 'never cut.' : plan.jobs.length ? 'no conflicts.' : 'nothing planned.'); };
+  const say = () => { spell($('road'), road.name + ','); $('road').parentElement.classList.toggle('long', road.name.length > 13); spell($('verdict'), cuts ? `cut ${times(cuts)}` : clash(plan.jobs, key) ? 'two crews at once' : fixed ? 'never cut' : plan.jobs.length ? 'no conflicts' : 'nothing planned'); };
   // the same word slides to its new place; a new one comes up out of the line
   quiet ? say() : glide(() => [...document.querySelectorAll('#stage h1 .word')].map(e => [e.dataset.word, e]), say, d => d ? (d[0] || d[1]) && [{ translate: `${d[0]}px ${d[1]}px` }, { translate: '0 0' }] : [{ opacity: 0, translate: '0 .35em', filter: 'blur(4px)' }, { opacity: 1, translate: '0 0', filter: 'blur(0)' }], () => ({ duration: 420, easing: OUT }));
   const show = fixed ? [plan.saving, n => money(n) + ' saved'] : [plan.repair, money]; quiet ? number.textContent = show[1](show[0]) : count(...show);
@@ -81,7 +81,8 @@ const travel = (to, ms, curve = k => k) => { let from; return timed(ms, k => { f
 const wait = ms => timed(ms, () => {});
 const lift = (from, ms) => timed(ms + 240, k => { const t = k * (ms + 240), one = d => from + (1 - from) * spring(clamp((t - d) / ms)); view?.raise(one(0), one(120), one(240)); dirty = true; });
 const glint = () => timed(1000, k => { if (key === 'proposed') view?.glint(ease(k)); dirty = true; });
-const settle = () => { view?.raise(1); view?.glint(0); dirty = true; };
+const pull = ms => timed(ms, k => { view?.pull(1 - (1 - k) ** 3); root.classList.toggle('near', k < .75); dirty = true; });
+const settle = () => { view?.raise(1); view?.pull(1); root.classList.remove('near'); view?.glint(0); dirty = true; };
 
 // nothing is drawn while the street is out of sight; drawing it anyway piles up work and freezes the page
 const ready = () => view && seenBy && road && window.DIGONCE_STREETS.routes[road.id] && $('scene').offsetWidth > 0;
@@ -101,7 +102,9 @@ function frame(now) {
 }
 function labels() {
   const put = (e, p) => { e.style.translate = `${p[0].toFixed(1)}px ${p[1].toFixed(1)}px`; };
-  for (const l of ['road', 'power', 'water', 'map']) { const a = view.at(1, l, -1), b = view.at(1, l, 1); put($('l-' + l), [Math.max(a[0], b[0]), (a[1] + b[1]) / 2]); }
+  // names sit just past the far end, or on the last visible stretch where the screen edge crops the street
+  const wide = $('scene').offsetWidth, edge = wide - (innerWidth > 860 ? 64 : 0);
+  for (const l of ['road', 'power', 'water']) { const a = view.at(1, l, 1), b = view.at(0, l, 1), k = clamp((a[0] - edge) / (a[0] - b[0])); put($('l-' + l), [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k + (k ? 22 : 0)]); }
   for (const j of plan.jobs) { const e = $('c-' + j.id); if (e) put(e, view.at((j.from_m + j.to_m) / 2 / road.length_m, 'road', -1)); }
 }
 function size() { const b = $('scene').getBoundingClientRect(); if (!b.width || !view) return; view.resize(b.width, b.height, innerWidth > 860 ? $('dock').getBoundingClientRect().top - b.top : b.height, devicePixelRatio); dirty = true; wake(); }
@@ -154,7 +157,7 @@ window.DIGONCE_STAGE = {
     if (!known) return;
     // the full opening plays once a visit; after that a road change is quick
     if (seen) { run([lift(.8, 380)]); return; }
-    show(first); view.raise(0); run([wait(200), lift(0, 1000), wait(150), travel(last, 6000)]);
+    show(first); view.raise(1); view.pull(0); root.classList.add('near'); run([wait(500), pull(1500), travel(last, 6000)]);
   },
   // jump to the middle of one job
   focus(id) { const j = plan.jobs.find(j => j.id === id); if (!j) return; settle(); const d = j[key] + j.days * .6; still.matches ? (show(d), wake()) : run([travel(d, 600, ease)]); },

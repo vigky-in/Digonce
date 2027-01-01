@@ -13,8 +13,11 @@ export function createFilm(renderer) {
       void main(){
         vec4 w=uInv*vec4(vUv*2.-1.,texture2D(tDepth,vUv).r*2.-1.,1.); vec3 p=w.xyz/w.w;
         float up=step(48.,p.y), floorFade=smoothstep(.0,.2,vUv.y), left=mix(smoothstep(.02,.42,vUv.x+vUv.y*.25),1.,uSmall);
-        float city=mix(1.,smoothstep(1.,.8,vUv.y),uSmall)*(1.-smoothstep(430.,980.,length(p.xz)))*floorFade*left;
-        vec4 c=texture2D(tColor,vUv)*mix(city,1.,up);
+        float city=mix(1.,smoothstep(1.,.8,vUv.y),uSmall)*(1.-smoothstep(330.,860.,length(p.xz)))*floorFade*left;
+        vec4 c=texture2D(tColor,vUv);
+        // the city is out of focus, so the eye stays on the street; nearer things are skipped or they would smear into it
+        if(up<.5&&city>.01){ float z=texture2D(tDepth,vUv).r,n=1.,a=hash(gl_FragCoord.xy)*6.283; vec2 px=vec2(3.4)/vec2(textureSize(tColor,0)); for(float i=0.;i<6.;i++){ float b=a+i*2.4; vec2 k=vUv+vec2(cos(b),sin(b))*px*(.5+i*.22); if(texture2D(tDepth,k).r>z-.0012){ c+=texture2D(tColor,k); n+=1.; } } c/=n; }
+        c*=mix(city,1.,up);
         vec2 d=(vUv-uFocus)*vec2(min(uWide,1.9),1.); float glow=exp(-dot(d,d)*2.1);
         vec3 back=mix(uBg,mix(mix(uBg,uGlow,glow),uCore,exp(-dot(d,d)*13.)*.42),smoothstep(0.,.4,vUv.y)*mix(1.,smoothstep(1.,.7,vUv.y),uSmall));
         vec3 col=c.rgb+back*(1.-c.a); col=min(col,.75)+.25*(1.-exp(-max(col-.75,0.)/.25));

@@ -28,7 +28,7 @@ export function createScene(canvas) {
   const fill = new THREE.DirectionalLight('#ffffff', .5); fill.position.set(300, 500, 900); scene.add(fill);
   const film = createFilm(renderer), rim = { value: new THREE.Color() }, unit = new THREE.BoxGeometry(1, 1, 1).translate(.5, 0, 0), rod = new THREE.CylinderGeometry(1, 1, 1, 48, 1, true).rotateZ(Math.PI / 2).translate(.5, 0, 0);
   const box = new THREE.BoxGeometry(1, 1, 1), ray = new THREE.Raycaster(), spot = new THREE.Vector2();
-  let world, work, t, road, jobs = [], key = 'filed', lift = [1, 1, 1], turn = [0, 0], frame = [1, 1, 1], cars, dig = false, over = null, dpr = 1, ratio = 0, tick = 0; const pose = new THREE.Object3D();
+  let world, work, t, road, jobs = [], key = 'filed', lift = [1, 1, 1], turn = [0, 0], frame = [1, 1, 1], cars, dig = false, over = null, dpr = 1, ratio = 0, tick = 0; const pose = new THREE.Object3D(), mouth = new THREE.Vector3(-300, 150, 20); let back = 1;
 
   const flat = (color, o = {}) => new THREE.MeshBasicMaterial({ color, toneMapped: false, ...o });
   const solid = (color, roughness = .8, metalness = 0) => new THREE.MeshStandardMaterial({ color, roughness, metalness });
@@ -183,13 +183,15 @@ export function createScene(canvas) {
     for (const [k, list] of [['road', bare], ['power', bare.filter(w => w.through)]]) gaps[k].value.forEach((g, i) => list[i] ? g.set(x(list[i].from), x(list[i].open)) : g.set(0, 0));
   }
   function aim() {
-    const [w, h, top] = frame, small = w < 861, across = Math.max(small ? 900 : 1420, (small ? 640 : 740) * w / top), dist = across / 2 / (Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * w / h);
-    const yaw = -.53 + turn[0], tilt = .52 + turn[1], c = new THREE.Vector3(0, 172, 0);
-    camera.aspect = w / h; camera.setViewOffset(w, h, small ? 0 : -w * .12, small ? 0 : (h - top) / 2 - top * .01, w, h); film.u.uSmall.value = small ? 1 : 0; film.u.uFocus.value.set((small ? .45 : .5) + turn[0] * .5, .88 - turn[1] * .5);
-    camera.position.set(Math.sin(yaw) * Math.cos(tilt), Math.sin(tilt), Math.cos(yaw) * Math.cos(tilt)).multiplyScalar(dist).add(c); camera.lookAt(c); camera.updateMatrixWorld();
+    const [w, h, top] = frame, small = w < 861, across = Math.max(small ? 900 : 1120, (small ? 640 : 560) * w / top), dist = across / 2 / (Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * w / h);
+    const yaw = -.53 + turn[0], tilt = .52 + turn[1], c = new THREE.Vector3(0, 172, 0).lerp(mouth, 1 - back);
+    camera.aspect = w / h; camera.setViewOffset(w, h, (small ? 0 : -w * .112) * back, small ? 0 : (h - top) / 2 - top * .085 * back, w, h); film.u.uSmall.value = small ? 1 : 0; film.u.uFocus.value.set((small ? .45 : .5) + turn[0] * .5, .88 - turn[1] * .5);
+    camera.position.set(Math.sin(yaw) * Math.cos(tilt), Math.sin(tilt), Math.cos(yaw) * Math.cos(tilt)).multiplyScalar(dist * (.36 + .64 * back)).add(c); camera.lookAt(c); camera.updateMatrixWorld();
   }
   const v = new THREE.Vector3();
   return {
+    // 0 = close on the open end of the pipe, 1 = the whole street
+    pull(k) { back = k; aim(); },
     update, raise,
     road(r, list, k) { road = r; jobs = list; key = k; if (t) build(); },
     plan(k) { key = k; dress(); raise(...lift); },
