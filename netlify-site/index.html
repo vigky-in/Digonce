@@ -49,11 +49,11 @@
         </div></div>
       <div class="scrim"></div>
       <p id="nogl">The 3D street isn't available here. The timeline and map below still work.</p>
+      <div id="tabs" role="group" aria-label="Choose a road"></div>
       <div class="brief">
         <h1><span id="road"></span> <span id="verdict"></span></h1>
         <p id="where"></p>
       </div>
-      <div id="tabs" role="group" aria-label="Choose a road"></div>
       <div class="side">
         <div role="status"><p id="result"></p><p id="cost"></p></div>
         <button id="fix" class="primary" aria-pressed="false"></button>
@@ -64,25 +64,21 @@
         <div id="when"><div id="zone"></div><div id="rows"></div><div id="axis" aria-hidden="true"></div><input id="t" type="range" min="0" max="100" step="0.05" value="100" aria-label="Date on the timeline"></div>
       </section>
     </div>
-    <div id="sheet" class="bento">
-      <section class="tile wide"><div class="tools"><h2>Scheduled work</h2><a href="#Schedule">Weekly view</a></div><div id="jobs"></div></section>
-      <section class="tile" id="plan" aria-live="polite"></section>
-      <section class="tile" id="index"><h2>Roads</h2><input type="search" id="search" placeholder="Find a road" aria-label="Find a road"><div id="roads"></div></section>
-      <section class="tile wide flush" id="atlas"><div class="live-map-tools"><button type="button" id="live-map-toggle" aria-expanded="false" aria-controls="live-map-panel">Load online map</button><span>OpenStreetMap · Internet required</span></div><div id="live-map-panel" hidden><p class="live-map-note">Explore Chennai on the online map. Project overlays remain in the offline work map below.</p><iframe id="live-map-frame" title="Interactive OpenStreetMap of Chennai" loading="lazy" referrerpolicy="strict-origin-when-cross-origin"></iframe><p class="live-map-note"><a href="https://www.openstreetmap.org/#map=12/13.055/80.235" target="_blank" rel="noopener noreferrer">Open full map in a new tab</a></p></div><figure></figure></section>
+    <div id="sheet">
+      <section id="ground"><div class="tools"><h2>As the departments filed it</h2><a href="#Schedule">Weekly view</a></div><div id="jobs"></div></section>
+      <section id="plan" aria-live="polite"></section>
+      <section id="atlas"><div class="live-map-tools"><button type="button" id="live-map-toggle" aria-expanded="false" aria-controls="live-map-panel">Load online map</button><span>OpenStreetMap · Internet required</span></div><div id="live-map-panel" hidden><p class="live-map-note">Explore Chennai on the online map. Project overlays remain in the offline work map below.</p><iframe id="live-map-frame" title="Interactive OpenStreetMap of Chennai" loading="lazy" referrerpolicy="strict-origin-when-cross-origin"></iframe><p class="live-map-note"><a href="https://www.openstreetmap.org/#map=12/13.055/80.235" target="_blank" rel="noopener noreferrer">Open full map in a new tab</a></p></div><div class="over"><div id="index" class="glass"><h2>Roads</h2><input type="search" id="search" placeholder="Find a road" aria-label="Find a road"><div id="roads"></div></div><figure></figure></div></section>
     </div>
   </section>
   <section id="records">
-    <div class="lead"><h1></h1><p id="summary"></p></div>
-    <div id="tiles" class="bento"></div>
-    <section id="planner" class="tile">
-      <div class="tools"><h2 id="week"></h2><div class="pager"><button id="prev" aria-label="Previous week">←</button><div id="weeks" role="group" aria-label="Choose a week"></div><button id="next" aria-label="Next week">→</button></div></div>
-      <div class="scroll"><div id="grid"></div></div>
+    <div class="lead"><div><h1></h1><p id="summary"></p></div><div id="tiles"></div>
+      <div class="pager"><button id="prev" aria-label="Previous week">←</button><div id="weeks" role="group" aria-label="Choose a week"></div><button id="next" aria-label="Next week">→</button></div></div>
+    <section id="planner"><div class="scroll"><div id="grid"></div></div></section>
+    <section id="register">
+      <div id="filter" role="group" aria-label="Filter by status"></div>
+      <div class="scroll"><table><thead><tr><th>Department</th><th>Where</th><th class="season">When</th><th>Dates</th><th>Status</th></tr></thead><tbody></tbody></table></div>
     </section>
-    <section id="register" class="tile">
-      <div class="tools"><h2>All projects</h2><div id="filter" role="group" aria-label="Filter by status"></div></div>
-      <div class="scroll"><table><thead><tr><th>Road</th><th>Department</th><th class="season">When</th><th>Dates</th><th>Status</th></tr></thead><tbody></tbody></table></div>
-    </section>
-    <div id="clashes" class="bento"></div>
+    <div id="clashes"></div>
   </section>
 </main>
 <footer><p id="mode" role="status">Connecting to project API…</p><p id="foot"></p></footer>

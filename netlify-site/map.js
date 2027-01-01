@@ -63,7 +63,9 @@ function roadMap(host, geo, roads, selected, jobs, bad, choose) {
   const fit = (pts, room) => {
     const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]), wide = canvas.clientWidth / canvas.clientHeight || 2;
     const [l, r, t, b] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
-    return [(l + r) / 2, (t + b) / 2, Math.max((r - l) * room, (b - t) * room * wide, 300)];
+    // on wide screens the road list covers the left 312 px, so the road is centred in what is left
+    const full = canvas.clientWidth || 1, covered = innerWidth > 860 ? 312 / full : 0, span = Math.max((r - l) * room / (1 - covered), (b - t) * room * wide, 300);
+    return [(l + r) / 2 - span * covered / 2, (t + b) / 2, span];
   };
   let view = fit(own.pts, 1.7), flying;
   function paint() {

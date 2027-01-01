@@ -15,16 +15,17 @@ function shortDate(date) {
 function renderWeek() {
   const start = dateAt(offset);
   const end = dateAt(offset + 6);
-  $('#week').textContent = period(start,end);
   const days = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
   const cells = header => days.map((name,i) =>
     `<div class="cell ${i > 4 ? 'weekend' : ''}" style="grid-column:${i+2}">${header ? name + ' ' + dateAt(offset+i).slice(-2) : ''}</div>`).join('');
   const inWeek = (job,a,b) => job.start <= b && job.end >= a;
-  const rows = jobs.filter(job => inWeek(job,start,end)).map(job => {
+  const busy = jobs.filter(job => inWeek(job,start,end)), on = new Set(busy.map(job => job.road_id)).size;
+  headline(period(start,end), busy.length ? `${some(busy.length,'job')} on ${some(on,'road')}` : 'no work');
+  const rows = busy.map(job => {
     // Clip each job to the visible week. The road name occupies column one.
     const left = Math.max(0, (Date.parse(job.start) - Date.parse(start)) / day);
     const right = Math.min(6, (Date.parse(job.end) - Date.parse(start)) / day);
-    return `<div class="row"><div class="road-name"><span data-title>${esc(job.road)}</span><small>${esc(job.dept)}</small></div>${cells(false)}
+    return `<div class="row"><div class="road-name"><span data-title="${job.road_id}">${esc(job.road)}</span><small>${esc(job.dept)}</small></div>${cells(false)}
       <button class="bar ${stage.tone(job)}" data-id="${job.id}" style="${moving(job)}grid-column:${left+2}/${right+3}">${shortDate(job.start)} to ${shortDate(job.end)}${job.status==='Planned'?'':`<b>${job.status}</b>`}</button></div>`;
   });
   $('#grid').innerHTML = `<div class="row head"><div class="road-name">Road and crew</div>${cells(true)}</div>`
@@ -67,16 +68,27 @@ const pageNow = () => { const h = location.hash.slice(1); return pages.includes(
 function opens(host) {
   host.querySelectorAll('[data-id]').forEach(b => b.onclick = () => {
     const job = jobById(+b.dataset.id);
-    choose(job.road_id, job.id, b.closest('.row')?.querySelector('[data-title]') ?? b);
+    choose(job.road_id, job.id, b.closest('.row, tbody')?.querySelector(`[data-title="${job.road_id}"]`) ?? b);
   });
 }
-// a road from 0 m to its end, with every job drawn where it is
-function strip(road, list, extra) {
-  // only the strips on a page travel, not the ones in the form
-  const bar = (j, cls) => `<i class="${cls}" style="${extra===undefined?moving(j):''}left:${j.from_m/road.length_m*100}%;width:${(j.to_m-j.from_m)/road.length_m*100}%">${esc(j.dept||'')}</i>`;
-  return `<div class="strip">${list.map(j => `<div title="${esc(j.dept)}, ${j.from_m} to ${j.to_m} m">${bar(j,stage.tone(j))}</div>`).join('')}${extra ? `<div>${bar(extra,'new')}</div>` : ''}
+// The same two-line answer as the street's headline: the fact, then what it means.
+function headline(fact, so, bad) {
+  $('#records h1').innerHTML = `<span>${esc(fact)},</span> <span class="${bad?'Conflict':'so'}">${esc(so)}</span>`;
+}
+const some = (n, word) => `${n} ${word}${n===1?'':'s'}`;
+// A road from 0 m to its end. Each job is drawn as what it is: tarmac, a pipe or a cable, red where two jobs meet.
+function strip(road, list, {extra, flags=[], pick, move} = {}) {
+  const at = j => `left:${j.from_m/road.length_m*100}%;width:${(j.to_m-j.from_m)/road.length_m*100}%`;
+  const lanes = [...list].sort((a,b) => (b.kind==='lay')-(a.kind==='lay') || a.start.localeCompare(b.start)).map(j => {
+    const cuts = j.kind==='lay' ? flags.filter(w => w.ids.includes(j.id) && !w.reason.includes('opportunity')) : [];
+    const tag = pick ? 'button' : 'div';
+    return `<${tag} class="lane"${pick?` data-job="${j.id}" aria-pressed="false"`:''}><span class="who"><b>${esc(j.dept)}</b><small>${j.kind==='lay'?'Lays':'Digs'} ${j.from_m} to ${j.to_m} m${j.emergency?', emergency':''}</small><small>${period(j.start,j.end)}</small></span>
+      <span class="bed"><i class="${stage.tone(j)}" style="${move?moving(j):''}${at(j)}"></i>${cuts.map(w=>`<i class="cut" style="${at(w)}"></i>`).join('')}</span></${tag}>`;
+  }).join('');
+  return `<div class="strip">${lanes}${extra?`<div class="lane"><span class="who"><b>New job</b></span><span class="bed"><i class="new" style="${at(extra)}"></i></span></div>`:''}
     <p><span>0 m</span><span>${road.length_m} m</span></p></div>`;
 }
+const reasons = flags => `<ul>${flags.map(w=>`<li><b>${esc(w.reason)}</b> ${w.from_m} to ${w.to_m} m, ${w.ids.map(id=>esc(jobById(id).dept)).join(' and ')}</li>`).join('')}</ul>`;
 
 const esc = value => String(value).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
 const money = n => new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR',maximumFractionDigits:0}).format(n);
@@ -124,7 +136,6 @@ function useState(data) {
       if (!confirm('Clear the projects added in this demo tab?')) return;
       useState(demo.reset());
       form.reset();
-      $('tbody').replaceChildren();
       $('#grid').replaceChildren();
       filter='';
       $('#search').value='';
@@ -190,11 +201,12 @@ function planText(plan) {
   const most=Math.max(plan.original.total,plan.recommended?.total??0,1);
   const bar=(name,cost)=>`<div class="cost"><span>${name}</span><b>${money(cost.total)}</b>
     <div style="width:${cost.total/most*100}%"><i style="flex:${cost.restoration_cost}"></i><u style="flex:${cost.waiting_cost}"></u></div></div>`;
-  const totals=plan.recommended?bar('Filed dates',plan.original)+bar('Proposed dates',plan.recommended)
-    +`<p class="key"><i></i>Repairs<u></u>Waiting</p><p class="total">${plan.net_saving<0?'Extra cost':'Saves'} <b>${money(Math.abs(plan.net_saving))}</b></p>`:'';
-  return `<h2>${({manual:'The crews need to talk',keep:'Keep the filed dates',reschedule:'Best schedule we found'})[plan.status]}</h2>
-    <p>${esc(plan.message).replace(/\d{4}-\d\d-\d\d/g,shortDate)}</p>${totals}
-    ${plan.contact.length?`<p class="contact">Call <b>${esc(plan.contact.join(' and '))}</b></p>`:''}`;
+  const totals=plan.recommended?`<div>${bar('Filed dates',plan.original)}${bar('Proposed dates',plan.recommended)}
+    <p class="key"><i></i>Repairs<u></u>Waiting</p></div>`:'';
+  return `<div><h2>${({manual:'The crews need to talk',keep:'Keep the filed dates',reschedule:'Best schedule we found'})[plan.status]}</h2>
+    <p>${esc(plan.message).replace(/\d{4}-\d\d-\d\d/g,shortDate)}</p>
+    ${plan.contact.length?`<p class="contact">Call <b>${esc(plan.contact.join(' and '))}</b></p>`:''}
+    ${plan.recommended?`<p class="total">${plan.net_saving<0?'Extra cost':'Saves'} <b>${money(Math.abs(plan.net_saving))}</b></p>`:''}</div>${totals}`;
 }
 
 function showRoad() {
@@ -204,11 +216,7 @@ function showRoad() {
   const warnings=state.conflicts.filter(w=>w.road_id===current);
   focusJob=focusJob || warnings[0]?.ids[1] || list[0]?.id;
   $('#where').textContent=road.area+', 0 to '+road.length_m+' m';
-  $('#jobs').innerHTML=list.map(j=>`<button class="job" data-job="${j.id}" aria-pressed="${j.id===focusJob}">
-      <span class="code">P-${j.id}</span><b>${esc(j.dept)}<small>${j.kind==='dig'?'Dig':'Lay'}, ${j.from_m}–${j.to_m} m${j.emergency?', emergency':''}</small></b>
-      <span class="dates">${period(j.start,j.end)}</span><span class="status ${j.status}">${j.status}</span>
-    </button>`).join('')
-    +(warnings.length?`<a class="review" href="#Conflicts">${warnings.length} conflict${warnings.length===1?'':'s'} on this road</a>`:'');
+  $('#jobs').innerHTML=list.length?strip(road,list,{flags:warnings,pick:true})+reasons(warnings):'<p>Nothing filed on this road yet.</p>';
   redraw=null;
   stage?.show(road,state);
   redraw=geo?roadMap($('figure'),geo,state.roads,road,()=>stage?.marks()??[],id=>state.conflicts.some(c=>c.road_id===id),choose):null;
@@ -237,23 +245,21 @@ function render() {
   redraw=null;
   if(page==='Dashboard') {showRoad();return;}
   const plans=state.roads.map(r=>({road:r,plan:stage.plan(r.id,state),flags:state.conflicts.filter(c=>c.road_id===r.id)}));
-  $('#records h1').textContent=page;
   $('#planner').hidden=page!=='Schedule';
+  $('.pager').hidden=page!=='Schedule';
   $('#register').hidden=$('#tiles').hidden=page!=='Projects';
   $('#clashes').hidden=page!=='Conflicts';
   if(page==='Projects') showProjects(plans,clashing);
   else if(page==='Conflicts') showConflicts(plans.filter(p=>p.flags.length).sort((a,b)=>b.plan.repair-a.plan.repair));
-  else { $('#summary').textContent='Click any job to see it on its road.'; renderWeek(); }
+  else { $('#summary').textContent='Click any job to see it on its road'; renderWeek(); }
 }
 function showProjects(plans,clashing) {
   const sum=f=>plans.reduce((n,p)=>n+f(p.plan),0), best=[...plans].sort((a,b)=>b.plan.saving-a.plan.saving)[0];
-  const next=[...jobs].sort((a,b)=>a.start.localeCompare(b.start))[0];
-  $('#summary').textContent=jobs.length+' projects on '+state.roads.length+' roads in Chennai';
-  $('#tiles').innerHTML=`<button class="tile big" data-road="${best.road.id}"><span>Moving dates could save</span><strong class="saving">${money(sum(p=>p.saving))}</strong><em>Most of it on <span data-title>${esc(best.road.name)}</span></em></button>
-    <div class="tile"><span>Repairs if nothing moves</span><strong>${money(sum(p=>p.repair))}</strong></div>
-    <a class="tile" href="#Conflicts"><span>Jobs in conflict</span><strong>${clashing} of ${jobs.length}</strong></a>
-    <button class="tile" data-road="${next.road_id}" data-job="${next.id}"><span>First job</span><strong>${shortDate(next.start)}</strong><em>${esc(next.dept)}, <span data-title>${esc(next.road)}</span></em></button>`;
-  $('#tiles').querySelectorAll('[data-road]').forEach(b=>b.onclick=()=>choose(+b.dataset.road,+b.dataset.job||undefined,b.querySelector('[data-title]')));
+  headline(some(jobs.length,'project'),clashing?clashing+' in conflict':'no conflicts',clashing);
+  $('#summary').textContent='On '+some(state.roads.length,'road')+' in Chennai';
+  $('#tiles').innerHTML=`<button data-road="${best.road.id}"><strong class="saving">${money(sum(p=>p.saving))}</strong><span>saved by moving dates, most of it on <span data-title>${esc(best.road.name)}</span></span></button>
+    <p><strong>${money(sum(p=>p.repair))}</strong><span>in repairs if nothing moves</span></p>`;
+  $('#tiles').querySelectorAll('[data-road]').forEach(b=>b.onclick=()=>choose(+b.dataset.road,undefined,b.querySelector('[data-title]')));
   $('#filter').replaceChildren(...['','Conflict','Coordination','Planned'].map(s=>{
     const n=jobs.filter(j=>!s||j.status===s).length, b=document.createElement('button');
     b.innerHTML=(s||'All')+`<small>${n}</small>`;
@@ -263,21 +269,25 @@ function showProjects(plans,clashing) {
     return b;
   }));
   const from=Math.min(...jobs.map(j=>Date.parse(j.start))), span=Math.max(...jobs.map(j=>Date.parse(j.end)))+day-from;
-  $('tbody').innerHTML=jobs.filter(j=>!filter||j.status===filter)
-    .map(j=>`<tr style="--row:row-${j.id}"><td><button data-id="${j.id}">${esc(j.road)}</button><small>P-${j.id}, ${j.from_m} to ${j.to_m} m</small></td><td>${esc(j.dept)}</td>
+  $('table').querySelectorAll('tbody').forEach(t=>t.remove());
+  $('table').insertAdjacentHTML('beforeend',plans.map(({road})=>{
+    const list=jobs.filter(j=>j.road_id===road.id&&(!filter||j.status===filter));
+    return list.length?`<tbody><tr class="group"><th colspan="5" scope="rowgroup"><span data-title="${road.id}">${esc(road.name)}</span> <small>${esc(road.area)}</small></th></tr>${list.map(j=>`<tr style="--row:row-${j.id}"><td><button data-id="${j.id}">${esc(j.dept)}</button></td><td>${j.from_m} to ${j.to_m} m</td>
       <td class="season"><i class="${stage.tone(j)}" style="${moving(j)}left:${(Date.parse(j.start)-from)/span*100}%;width:${j.days*day/span*100}%"></i></td>
-      <td>${period(j.start,j.end)}</td><td class="${j.status}">${j.status}</td></tr>`).join('');
-  opens($('tbody'));
-  $('tbody').querySelectorAll('tr').forEach(tr=>tr.addEventListener('click',e=>{ if(!e.target.closest('button')) tr.querySelector('button').click(); }));
+      <td>${period(j.start,j.end)}</td><td class="${j.status}">${j.status}</td></tr>`).join('')}</tbody>`:'';
+  }).join(''));
+  opens($('table'));
+  $('table').querySelectorAll('tbody tr:not(.group)').forEach(tr=>tr.addEventListener('click',e=>{ if(!e.target.closest('button')) tr.querySelector('button').click(); }));
 }
 function showConflicts(list) {
-  $('#summary').textContent=list.length?state.conflicts.length+' places where jobs share the same metres, on '+list.length+' road'+(list.length===1?'':'s'):'No jobs share the same metres.';
-  $('#clashes').innerHTML=list.map(({road,plan,flags},i)=>`<article class="tile ${i?'':'big'}">
-    <div class="tools"><h2 data-title>${esc(road.name)}</h2><span>${esc(road.area)}</span></div>
-    ${strip(road,plan.jobs)}
-    <ul>${flags.map(w=>`<li>${esc(w.reason)}<small>${w.from_m} to ${w.to_m} m, ${w.ids.map(id=>esc(jobById(id).dept)).join(' and ')}</small></li>`).join('')}</ul>
-    <div class="tools foot"><p class="total ${plan.manual?'Conflict':''}">${plan.manual?'No dates fit every deadline':'Moving dates saves <b class="'+(i?'':'saving')+'">'+money(plan.saving)+'</b>'}</p>
-    <button class="${i?'':'primary'}" data-road="${road.id}">See it on the road</button></div></article>`).join('');
+  const n=state.conflicts.length;
+  headline(n?some(n,'conflict'):'No conflicts',n?'on '+some(list.length,'road'):'every road is clear',n);
+  $('#summary').textContent=n?'Red marks the metres where two jobs meet':'No jobs share the same metres';
+  $('#clashes').innerHTML=list.map(({road,plan,flags},i)=>`<article>
+    <div class="what"><h2 data-title>${esc(road.name)}</h2><p>${esc(road.area)}</p>
+      <p class="total ${plan.manual?'Conflict':''}">${plan.manual?'No dates fit every deadline':'<b class="'+(i?'':'saving')+'">'+money(plan.saving)+'</b> saved by moving dates'}</p>
+      <button class="${i?'':'primary'}" data-road="${road.id}">See it on the road</button></div>
+    <div>${strip(road,plan.jobs.map(j=>jobById(j.id)),{flags,move:true})}${reasons(flags)}</div></article>`).join('');
   $('#clashes').querySelectorAll('[data-road]').forEach(b=>b.onclick=()=>choose(+b.dataset.road,undefined,b.closest('article').querySelector('[data-title]')));
 }
 
@@ -285,7 +295,7 @@ function showConflicts(list) {
 function preview() {
   const road=roadById(+fields.road_id.value), a=+fields.from_m.value, b=+fields.to_m.value, list=jobs.filter(j=>j.road_id===road.id);
   const ok=b>a && b<=road.length_m && a>=0, meets=ok?[...new Set(list.filter(j=>j.from_m<b && a<j.to_m).map(j=>j.dept))]:[];
-  $('#preview').innerHTML=strip(road,list,ok?{from_m:a,to_m:b}:null)+`<p>${!ok?'Set a start and end inside the road.':meets.length?'Shares metres with '+esc(meets.join(' and ')):'No other job on these metres'}</p>`;
+  $('#preview').innerHTML=strip(road,list,{extra:ok?{from_m:a,to_m:b}:null})+`<p>${!ok?'Set a start and end inside the road.':meets.length?'Shares metres with '+esc(meets.join(' and ')):'No other job on these metres'}</p>`;
 }
 form.oninput=()=>{$('#error').textContent='';preview();};
 function limits() {

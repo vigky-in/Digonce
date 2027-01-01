@@ -53,7 +53,7 @@ function words(quiet) {
   const show = fixed ? [plan.saving, n => money(n) + ' saved'] : [plan.repair, money]; quiet ? number.textContent = show[1](show[0]) : count(...show);
   $('cost').textContent = fixed ? `if ${plan.jobs.filter(j => j.filed !== j.proposed).map(j => `${j.dept} starts on ${date(j.proposed)}`).join(' and ')}` : plan.manual ? 'No dates fit every deadline. The crews need to talk.' : cuts ? `to repair ${cuts === 1 ? 'the cut' : 'the cuts'} in a new road` : plan.repair ? 'to restore the road after this work' : 'in repairs. These dates already work.';
   $('onward').hidden = !onward || (plan.moves && !fixed); if (onward) $('onward').textContent = `Next conflict: ${onward.name}`;
-  $('fix').hidden = !plan.moves; $('fix').classList.toggle('primary', !fixed); $('fix').textContent = fixed ? 'Show the filed dates' : 'Fix the schedule'; $('fix').setAttribute('aria-pressed', fixed);
+  $('fix').hidden = !plan.moves; $('fix').classList.toggle('primary', !fixed); $('fix').textContent = fixed ? 'Filed dates' : 'Fix the schedule'; $('fix').setAttribute('aria-pressed', fixed);
   const place = () => { for (const j of plan.jobs) { const b = document.querySelector(`[data-bar="${j.id}"]`), d = document.querySelector(`[data-dates="${j.id}"]`); const a = left(j[key]), z = left(j[key] + j.days), before = z > (innerWidth < 861 ? 50 : 62) && a > 34; b.style.left = a + '%'; d.style.left = (before ? a : z) + '%'; d.classList.toggle('before', before); d.textContent = `${date(j[key])} to ${date(j[key] + j.days - 1)}`; }
     $('rows').append(...[...plan.jobs].sort((a, b) => a[key] - b[key] || a.id - b.id).map(j => document.querySelector(`[data-row="${j.id}"]`))); };
   if (quiet) place(); else {
