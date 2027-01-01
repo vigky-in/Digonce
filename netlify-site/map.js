@@ -91,9 +91,9 @@ function roadMap(host, geo, roads, selected, jobs, bad, choose) {
       ctx.lineCap = 'butt';
       const list = jobs(), digs = list.filter(j => j.kind === 'dig');
       draw(own.path, color('route'), half * 2);
-      for (const j of list) if (j.kind === 'lay') draw(part(j.from_m, j.to_m), '#3a3f35', half * 2);
+      for (const j of list) if (j.kind === 'lay') draw(part(j.from_m, j.to_m), '#363c44', half * 2);
       for (const j of digs) if (j.cut) draw(part(j.from_m, j.to_m), color('cut'), half * 2);
-      if (s > .3) { ctx.setLineDash([10, 9]); draw(own.path, '#f6f7f0', least(1.5)); ctx.setLineDash([]); }
+      if (s > .3) { ctx.setLineDash([10, 9]); draw(own.path, '#f5f7f9', least(1.5)); ctx.setLineDash([]); }
       // each dig runs beside the road, one lane out per job
       digs.forEach((j, i) => { const side = half + least(9 + i * 8), p = part(j.from_m, j.to_m, side); draw(p, color('canvas'), least(8)); draw(p, color(j.tone), least(5)); });
     } else draw(own.path, color('ink'), least(5)); // the whole city: just show where the road is
