@@ -147,9 +147,9 @@ function useState(data) {
     $('#submit').textContent='Check demo schedule';
   } else $('#mode').textContent=state.mode==='local-mock'
     ? 'Local mock · Simulated roadworks · Planning date '+state.today+' · Saved on this Mac'
-    : 'Configured API · Planning date '+state.today;
+    : 'Fictional work orders, saved on this computer. Planning date '+shortDate(state.today)+' '+state.today.slice(0,4);
   $('#foot').textContent='Estimates: '+money(state.rates.restoration_per_m)+' per metre to restore, '+
-    money(state.rates.waiting_per_day)+' per day of waiting. '+(demo || state.mode==='local-mock'?'The repair rate is from 2020–21 and the waiting price is assumed. ':'')+'Streets and buildings © OpenStreetMap contributors; building heights are estimated.';
+    money(state.rates.waiting_per_day)+' per day of waiting. '+'The repair rate is from 2020–21 and the waiting price is assumed. '+'Streets and buildings © OpenStreetMap contributors; building heights are estimated.';
   fields.road_id.replaceChildren(...state.roads.map(r=>new Option(r.name,r.id)));
   fields.start_date.min=state.today;
   fields.start_date.max='2099-12-31';
@@ -203,10 +203,13 @@ function planText(plan) {
     <div style="width:${cost.total/most*100}%"><i style="flex:${cost.restoration_cost}"></i><u style="flex:${cost.waiting_cost}"></u></div></div>`;
   const totals=plan.recommended?`<div>${bar('Filed dates',plan.original)}${bar('Proposed dates',plan.recommended)}
     <p class="key"><i></i>Repairs<u></u>Waiting</p></div>`:'';
+  // only the full scheduler works out how wrong the waiting price can be before the advice changes
+  const r=plan.waiting_price_range;
+  const holds=r && plan.status==='reschedule' ? `<p>${r.to===null?`Still the cheapest at any waiting price from ${money(r.from)} a day`:`Still the cheapest if a day of waiting costs ${money(r.from)} to ${money(r.to)}`}</p>`:'';
   return `<div><h2>${({manual:'The crews need to talk',keep:'Keep the filed dates',reschedule:'Best schedule we found'})[plan.status]}</h2>
     <p>${esc(plan.message).replace(/\d{4}-\d\d-\d\d/g,shortDate)}</p>
     ${plan.contact.length?`<p class="contact">Call <b>${esc(plan.contact.join(' and '))}</b></p>`:''}
-    ${plan.recommended?`<p class="total">${plan.net_saving<0?'Extra cost':'Saves'} <b>${money(Math.abs(plan.net_saving))}</b></p>`:''}</div>${totals}`;
+    ${plan.recommended?`<p class="total">${plan.net_saving<0?'Extra cost':'Saves'} <b>${money(Math.abs(plan.net_saving))}</b></p>`:''}${holds}</div>${totals}`;
 }
 
 function showRoad() {
@@ -374,7 +377,7 @@ async function load() {
     useState(await request('/state'));
     render();
   } catch(e) {
-    $('#mode').textContent='Unable to load · '+e.message+(!window.DIGONCE_API?' · Reload the demo.':' · Start local_demo.py and open http://127.0.0.1:8787/');
+    $('#mode').textContent='Unable to load · '+e.message+(!window.DIGONCE_API?' · Reload the demo.':' · Start it again with python -m app.website');
   }
 }
 load();

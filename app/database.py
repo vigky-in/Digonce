@@ -5,6 +5,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 PATH = Path(os.getenv("DIGONCE_DB", ROOT / "digonce.db"))
+SEED = ROOT / "data" / "seed.sql"
 
 
 def connect():
@@ -14,7 +15,7 @@ def connect():
         db.execute("PRAGMA foreign_keys = ON")
         if db.execute("PRAGMA user_version").fetchone()[0] == 0:
             # Two first requests can arrive together. Seed IDs make the script idempotent.
-            db.executescript((ROOT / "data" / "seed.sql").read_text(encoding="utf-8"))
+            db.executescript(SEED.read_text(encoding="utf-8"))
         return db
     except Exception:
         db.close()

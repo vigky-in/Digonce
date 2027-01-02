@@ -6,6 +6,21 @@ Open the live demo in your browser: [https://digonce.netlify.app](https://digonc
 
 This is a browser-only demo, not a shared backend. The published demo files are in netlify-site/.
 
+## Run the full website
+
+The 3D website on the real database and scheduler, in one program. Use Python 3.11 or newer, in Windows PowerShell:
+
+```powershell
+py -3 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe -m app.website
+```
+
+It opens [http://127.0.0.1:8000](http://127.0.0.1:8000/). New projects are saved in `website.db`; stop the
+program and delete that file to start again. The nine starting jobs are fictional and begin on 1 February 2027.
+Jobs that have finished are left out. The code is `app/website.py`, and the pages are in `netlify-site/`.
+The online demo uses the same pages with a smaller scheduler built into the browser.
+
 ## Run the backend locally
 
 Use Python 3.11 or newer. From the repository root in Windows PowerShell, run

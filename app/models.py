@@ -8,7 +8,7 @@ class NewJob(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
 
     road_id: int = Field(ge=1, le=2**63 - 1)
-    dept: Literal["Corporation", "Metrowater", "Electricity"]
+    dept: Literal["Corporation", "Metrowater", "Electricity", "Gas", "Telecom"]
     kind: Literal["dig", "lay"]
     start_date: date
     days: int = Field(ge=1, le=365)
