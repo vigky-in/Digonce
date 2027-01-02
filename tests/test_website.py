@@ -102,3 +102,14 @@ def test_the_page_and_the_server_schedule_alike():
 def test_vercel_sends_the_same_headers():
     sent = json.loads((database.ROOT / "vercel.json").read_text())["headers"][0]["headers"]
     assert [(h["key"].lower().encode(), h["value"].encode()) for h in sent] == website._headers()
+
+
+def test_pages_on_another_host_can_ask(site, monkeypatch):
+    origin = {"Origin": "https://digonce-five.vercel.app"}
+    asked = site.options("/site/state", headers={**origin, "Access-Control-Request-Method": "POST",
+                                                 "Access-Control-Request-Headers": "content-type"})
+    assert asked.status_code == 200
+    monkeypatch.setattr(website, "MAX_REQUESTS", 1)
+    answers = [site.post("/site/state", json={"jobs": []}, headers=origin) for _ in range(2)]
+    assert [a.status_code for a in answers] == [200, 429]
+    assert all(a.headers["access-control-allow-origin"] == "*" for a in answers)

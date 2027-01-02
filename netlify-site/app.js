@@ -125,7 +125,7 @@ function useState(data) {
     render();
   };
   $('#mode').replaceChildren('Fictional work orders. '+source.kept+'. Planning date '+shortDate(state.today)+' '+state.today.slice(0,4)+'. ',reset);
-  $('#notice').textContent=source.offline?"The server can't be reached, so this page is working the schedule out itself. The answers are the same.":'';
+  $('#notice').textContent=source.offline?"The server isn't answering yet, so this page is working the schedule out itself. The answers are the same.":'';
   $('#foot').textContent='Estimates: '+money(state.rates.restoration_per_m)+' per metre to restore, '+
     money(state.rates.waiting_per_day)+' per day of waiting. '+'The repair rate is from 2020–21 and the waiting price is assumed. '+'Streets and buildings © OpenStreetMap contributors; building heights are estimated.';
   fields.road_id.replaceChildren(...state.roads.map(r=>new Option(r.name,r.id)));
@@ -217,6 +217,7 @@ function drawMap(missing) {
   redraw=geo?roadMap($('figure'),geo,state.roads,roadById(current),()=>stage?.marks()??[],id=>state.conflicts.some(c=>c.road_id===id),choose):null;
   if (!geo) $('figure').textContent=missing;
 }
+addEventListener('digonce-server',()=>{ $('#notice').textContent=''; });
 addEventListener('digonce-city',()=>new IntersectionObserver((seen,watch)=>{
   if(!seen.some(e=>e.isIntersecting)) return;
   watch.disconnect();

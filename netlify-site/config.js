@@ -1,5 +1,6 @@
-// Netlify and a page opened from a file have no server to ask.
-const STATIC = location.protocol === 'file:' || location.hostname.endsWith('.netlify.app');
+// Vercel and Netlify only hold the pages, so they ask the server on Render. A page opened from a file has none to ask.
+const STATIC = location.protocol === 'file:';
+const SERVER = /\.(vercel|netlify)\.app$/.test(location.hostname) ? 'https://digonce-k6r0.onrender.com' : '';
 const SAMPLE = {"today": "2027-01-01", "roads": [{"id": 1, "name": "2nd Avenue", "area": "Anna Nagar", "length_m": 500}, {"id": 2, "name": "3rd Avenue", "area": "Anna Nagar", "length_m": 500}, {"id": 3, "name": "Usman Road", "area": "T. Nagar", "length_m": 500}, {"id": 4, "name": "Dr. Muthulakshmi Road", "area": "Chennai", "length_m": 500}, {"id": 5, "name": "100 Feet Road", "area": "Chennai", "length_m": 500}], "jobs": [{"road_id": 1, "from_m": 0, "to_m": 500, "days": 3, "dept": "Corporation", "kind": "lay", "start_date": "2027-02-01", "finish_by": null, "emergency": false, "id": 1}, {"road_id": 1, "from_m": 100, "to_m": 300, "days": 5, "dept": "Metrowater", "kind": "dig", "start_date": "2027-02-15", "finish_by": null, "emergency": false, "id": 2}, {"road_id": 1, "from_m": 350, "to_m": 450, "days": 2, "dept": "Electricity", "kind": "dig", "start_date": "2027-02-22", "finish_by": null, "emergency": false, "id": 3}, {"road_id": 2, "from_m": 20, "to_m": 185, "days": 4, "dept": "Electricity", "kind": "dig", "start_date": "2027-02-02", "finish_by": null, "emergency": false, "id": 4}, {"road_id": 3, "from_m": 0, "to_m": 400, "days": 4, "dept": "Corporation", "kind": "lay", "start_date": "2027-02-04", "finish_by": "2027-02-07", "emergency": false, "id": 5}, {"road_id": 3, "from_m": 150, "to_m": 260, "days": 3, "dept": "Electricity", "kind": "dig", "start_date": "2027-02-05", "finish_by": "2027-02-07", "emergency": false, "id": 6}, {"road_id": 4, "from_m": 100, "to_m": 210, "days": 2, "dept": "Metrowater", "kind": "dig", "start_date": "2027-02-01", "finish_by": null, "emergency": false, "id": 7}, {"road_id": 4, "from_m": 10, "to_m": 380, "days": 3, "dept": "Corporation", "kind": "lay", "start_date": "2027-02-10", "finish_by": null, "emergency": false, "id": 8}, {"road_id": 5, "from_m": 0, "to_m": 170, "days": 3, "dept": "Electricity", "kind": "dig", "start_date": "2027-02-08", "finish_by": null, "emergency": false, "id": 9}], "rates": {"restoration_per_m": 1540, "waiting_per_day": 2000}};
 // Where the pages get their data. A visitor's own projects stay in this tab and go with each question to the server.
 // Without a server, or if it stops answering, the page works the schedule out itself with scheduler.js.
@@ -35,21 +36,32 @@ window.DIGONCE = (() => {
     const first = Math.max(...SAMPLE.jobs.map(j => j.id)) + 1, jobs = SAMPLE.jobs.concat(list.map((j, i) => ({...j, id: first + i}))), engine = window.DIGONCE_SCHEDULER;
     return {...SAMPLE, jobs, conflicts: engine.conflicts(jobs), plans: engine.plans(jobs, SAMPLE.rates, SAMPLE.today)};
   }
-  async function ask(list) {
+  // the server sleeps when nobody visits and takes a minute to wake: wait for it in the background, then say it is back
+  let waiting = false;
+  async function wake() {
+    if (waiting) return;
+    waiting = true;
+    try {
+      const answer = await fetch(SERVER + '/api/planning-date', {signal: AbortSignal.timeout(90000)});
+      if (answer.ok) { offline = false; dispatchEvent(new Event('digonce-server')); }
+    } catch {}
+    waiting = false;
+  }
+  async function ask(list, patience = 4000) {
     offline = false;
     if (STATIC) return here(list);
     let response, body;
     try {
-      response = await fetch('/site/state', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({jobs: list}), signal: AbortSignal.timeout(4000)});
+      response = await fetch(SERVER + '/site/state', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({jobs: list}), signal: AbortSignal.timeout(patience)});
       body = await response.json();
     } catch {}
     if (response?.status === 422 && body?.error) throw Error(body.error);
     if (response?.ok && body?.jobs?.length === SAMPLE.jobs.length + list.length && body.plans && body.conflicts && body.rates) return body;
-    offline = true;
+    offline = true; wake();
     return here(list);
   }
   return {
-    state: () => ask(added),
+    state: () => ask(added, 2000),
     async add(project) {
       if (added.length >= limit) throw Error(`You can add ${limit} projects. Reset the demo to start again.`);
       const next = [...added, clean(project)], state = await ask(next);

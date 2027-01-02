@@ -2,9 +2,9 @@
 
 ## Access the website
 
-Open the live demo in your browser: [https://digonce.netlify.app](https://digonce.netlify.app/)
+Open the live demo in your browser: [https://digonce-five.vercel.app](https://digonce-five.vercel.app/)
 
-This is a browser-only demo, not a shared backend. The published demo files are in netlify-site/.
+Vercel serves the pages in `netlify-site/`. They ask the API on Render, `https://digonce-k6r0.onrender.com`, for every schedule.
 
 ## Run the full website
 

@@ -1,8 +1,3 @@
-.git
-.pytest_cache
-__pycache__
-*.db
-docs
-street-3d-src
-tests
-digonce-offline.html
+/*
+!netlify-site
+!vercel.json

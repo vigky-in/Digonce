@@ -1,7 +1,10 @@
 # Publishing DigOnce
 
-One program, `app/website.py`, serves the pages, `/site` and `/api`. It saves nothing: a visitor's projects stay in
-their browser tab and are sent with each request. So any host that runs Python works, and no database is needed.
+- **Pages:** Vercel, <https://digonce-five.vercel.app>
+- **API:** Render, <https://digonce-k6r0.onrender.com>. Its address is set in `netlify-site/config.js`, `_headers`, `index.html` and `vercel.json`.
+
+The API is `app/website.py`. It saves nothing: a visitor's projects stay in their browser tab and are sent with each
+request, so no database is needed. It can also serve the pages itself, which is how the site runs on a laptop.
 
 ## Who uses which address
 
@@ -12,11 +15,12 @@ their browser tab and are sent with each request. So any host that runs Python w
 | `GET /api/planning-date`, `/api/roads`, `/api/jobs`, `POST /api/jobs` | The team's older pages in `frontend/`. The website doesn't need them. On the public site, `POST` answers but saves nothing |
 | `openstreetmap.org` | Only when someone opens the online map |
 
-If the server can't be reached, the page uses the same scheduler in `netlify-site/scheduler.js` and says so.
+If the server doesn't answer, the page uses the same scheduler in `netlify-site/scheduler.js`, says so, and removes
+the message once the server is back.
 
 ## Vercel
 
-Live at <https://digonce-five.vercel.app>. From the repo folder:
+Only the pages go here. From the repo folder:
 
 ```powershell
 npx vercel deploy --project digonce
@@ -43,8 +47,11 @@ Render can only deploy code that is on GitHub, in the branch named in `render.ya
 
 **Undo a bad update:** open the service, then Events, and choose Rollback next to the last good deploy.
 
-The free plan sleeps after 15 minutes without visitors and takes about a minute to wake, so open the link
-before you show it.
+After a push, open the service and choose Manual Deploy. It can't update by itself until the repo's owner gives
+Render access to it.
+
+The free plan sleeps after 15 minutes without visitors and takes about a minute to wake. The pages still work
+meanwhile, but open the site a few minutes before you show it. Update Render before Vercel when both change.
 
 ## Demo day without internet
 

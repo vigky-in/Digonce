@@ -9,6 +9,7 @@ from contextlib import closing
 
 from fastapi import FastAPI
 from fastapi.exceptions import HTTPException, RequestValidationError
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
@@ -50,7 +51,7 @@ class Guard:
     def __init__(self, app):
         self.app, self.headers, self.seen = app, _headers(), {}
         # Behind a host's proxy, the header in which the host itself puts the visitor's address.
-        self.address = os.getenv("DIGONCE_ADDRESS_HEADER", "x-real-ip" if "VERCEL" in os.environ else "").lower().encode()
+        self.address = os.getenv("DIGONCE_ADDRESS_HEADER", "").lower().encode()
 
     def refuse(self, scope):
         if not scope["path"].startswith(("/api", "/site")):
@@ -93,6 +94,8 @@ class Guard:
 app = FastAPI(title="DigOnce website", docs_url=None, redoc_url=None, openapi_url=None)
 app.add_middleware(GZipMiddleware, minimum_size=1000)
 app.add_middleware(Guard)
+# The pages may be on another host. Any site may ask: there are no cookies, and nothing here is private.
+app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["GET", "POST"], allow_headers=["Content-Type"], max_age=86_400)
 
 
 def _plans(jobs):
