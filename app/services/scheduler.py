@@ -7,7 +7,7 @@ from heapq import heappop, heappush
 
 from app.services.costs import RATES, overlap_m, schedule_cost, unrestored_m
 
-# shortcut: 7 linked jobs took up to 0.4 s and 8 up to 1.5 s, speed up _one_call before raising this.
+# shortcut: 7 linked jobs usually take under 0.5 s and rarely up to 0.9 s, speed up _one_call before raising this.
 MAX_JOBS = 7
 MAX_COMPARED = 5
 MAX_DAYS_EARLIER = 30
@@ -117,7 +117,7 @@ def _one_call(jobs, filed, now, rates, today):
     Only offered when it avoids cutting a new road. The utility has to agree, so it is
     a request and never part of the recommended schedule.
     """
-    if not now["restoration_cost"]:
+    if not now["restoration_cost"] or all(j["kind"] == "dig" for j in jobs):
         return None
     options = []
     for i, job in enumerate(jobs):
