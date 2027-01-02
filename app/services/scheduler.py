@@ -5,6 +5,7 @@ from datetime import date, timedelta
 from fractions import Fraction
 from heapq import heappop, heappush
 
+from app.sample import planning_day
 from app.services.costs import RATES, overlap_m, schedule_cost, unrestored_m
 
 # shortcut: 7 linked jobs usually take under 0.5 s and rarely up to 0.9 s, speed up _one_call before raising this.
@@ -14,7 +15,7 @@ MAX_DAYS_EARLIER = 30
 
 
 def recommend(new_job, other_jobs, rates=RATES, today=None):
-    today = today or date.today()
+    today = today or planning_day(date.today())
     jobs = _affected(new_job, other_jobs, today)
     filed = [_start(j) for j in jobs]
     original = schedule_cost(jobs, filed, filed, rates)

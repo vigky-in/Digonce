@@ -1,0 +1,3 @@
+# Tells Vercel which program is the website. The packages are in requirements.txt.
+[tool.vercel]
+entrypoint = "app.website:app"

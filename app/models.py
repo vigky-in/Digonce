@@ -3,6 +3,8 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
+from app.sample import planning_day
+
 
 class NewJob(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
@@ -30,7 +32,7 @@ class NewJob(BaseModel):
     def check(self):
         if self.to_m <= self.from_m:
             raise ValueError("The end metre must be greater than the start metre")
-        if self.start_date < date.today():
+        if self.start_date < planning_day(date.today()):
             raise ValueError("The start date is in the past")
         # Leave room for the scheduler to move seven year-long jobs.
         if self.start_date > date.max - timedelta(days=7 * 365):

@@ -37,8 +37,7 @@ function renderWeek() {
   if (!weeks.includes(offset)) weeks[weeks.length-1] = offset;
   $('#weeks').replaceChildren(...weeks.map(o => {
     const b = document.createElement('button'), n = jobs.filter(job => inWeek(job,dateAt(o),dateAt(o+6))).length;
-    b.innerHTML = `${shortDate(dateAt(o))}<small>${n}</small>`;
-    b.setAttribute('aria-label', `Week of ${shortDate(dateAt(o))}, ${n} project${n===1?'':'s'}`);
+    b.innerHTML = `${shortDate(dateAt(o))}<small>${n}<span class="sr"> project${n===1?'':'s'}</span></small>`;
     b.setAttribute('aria-pressed', String(o === offset));
     b.onclick = () => toWeek(o);
     return b;
@@ -96,26 +95,11 @@ const iso = ms => new Date(ms).toISOString().slice(0,10);
 const period = (a,b) => shortDate(a)+(a.slice(0,4)!==b.slice(0,4)?' '+a.slice(0,4):'')+' – '+shortDate(b)+' '+b.slice(0,4);
 const form = $('form'), fields = form.elements;
 let filter = '', state, jobs, current, focusJob, redraw;
-const geo = window.DIGONCE_STREETS, stage = window.DIGONCE_STAGE;
+const stage = window.DIGONCE_STAGE;
 const roadById = id => state.roads.find(r=>r.id===id);
 const jobById = id => jobs.find(j=>j.id===id);
 
-const demo = window.DIGONCE_DEMO;
-async function request(path, data) {
-  if (demo) return demo.request(path,data);
-  if (!window.DIGONCE_API) throw Error('Missing deployment configuration.');
-  const response = await fetch(window.DIGONCE_API.replace(/\/$/,'') + path, data ? {
-    method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(data)
-  } : {});
-  const result = await response.json().catch(()=>null);
-  if (!response.ok) throw new Error(result?.error || 'API error ' + response.status);
-  if (!result?.roads?.length || !Array.isArray(result.jobs) || !Array.isArray(result.conflicts)
-      || !result.plans || !result.today || !result.rates || (data && !result.created_id)) {
-    throw new Error('Unexpected API response. Check the integration guide.');
-  }
-  return result;
-}
-
+const source = window.DIGONCE;
 function useState(data) {
   state=data;
   jobs=state.jobs.map(j=>{
@@ -129,25 +113,19 @@ function useState(data) {
   offset=0;
   current=jobById(state.created_id)?.road_id || state.roads[0].id;
   focusJob=state.created_id;
-  if (demo) {
-    const reset=document.createElement('button');
-    reset.textContent='Reset demo';
-    reset.onclick=()=>{
-      if (!confirm('Clear the projects added in this demo tab?')) return;
-      useState(demo.reset());
-      form.reset();
-      $('#grid').replaceChildren();
-      filter='';
-      $('#search').value='';
-      location.hash='Dashboard';
-      render();
-    };
-    $('#mode').replaceChildren('Demo with fictional work orders. '+demo.persistence.replace(' · ','. ')+'. Planning date '+shortDate(state.today)+' '+state.today.slice(0,4)+'. ',reset);
-    $('#form-title').textContent='New demo project';
-    $('#submit').textContent='Check demo schedule';
-  } else $('#mode').textContent=state.mode==='local-mock'
-    ? 'Local mock · Simulated roadworks · Planning date '+state.today+' · Saved on this Mac'
-    : 'Fictional work orders, saved on this computer. Planning date '+shortDate(state.today)+' '+state.today.slice(0,4);
+  const reset=document.createElement('button');
+  reset.textContent='Reset demo';
+  reset.onclick=async()=>{
+    if (!confirm('Clear the projects you added in this tab?')) return;
+    useState(await source.reset());
+    form.reset();
+    filter='';
+    $('#search').value='';
+    location.hash='Dashboard';
+    render();
+  };
+  $('#mode').replaceChildren('Fictional work orders. '+source.kept+'. Planning date '+shortDate(state.today)+' '+state.today.slice(0,4)+'. ',reset);
+  $('#notice').textContent=source.offline?"The server can't be reached, so this page is working the schedule out itself. The answers are the same.":'';
   $('#foot').textContent='Estimates: '+money(state.rates.restoration_per_m)+' per metre to restore, '+
     money(state.rates.waiting_per_day)+' per day of waiting. '+'The repair rate is from 2020–21 and the waiting price is assumed. '+'Streets and buildings © OpenStreetMap contributors; building heights are estimated.';
   fields.road_id.replaceChildren(...state.roads.map(r=>new Option(r.name,r.id)));
@@ -174,7 +152,7 @@ function indexRoads() {
   }));
   if (focused) tabs.querySelector('[aria-pressed=true]').focus();
   for (const r of state.roads) {
-    if (!(r.name+' '+r.area+((demo || state.mode==='local-mock') && r.id===4?' LB Road':'')).toLowerCase().includes(key)) continue;
+    if (!(r.name+' '+r.area+(r.id===4?' LB Road':'')).toLowerCase().includes(key)) continue;
     const {b,list}=roadButton(r);
     b.innerHTML=`<b>${r.id}. ${esc(r.name)}</b><small>${esc(r.area)}, ${list.length} project${list.length===1?'':'s'}</small>`;
     index.append(b);
@@ -222,8 +200,7 @@ function showRoad() {
   $('#jobs').innerHTML=list.length?strip(road,list,{flags:warnings,pick:true})+reasons(warnings):'<p>Nothing filed on this road yet.</p>';
   redraw=null;
   stage?.show(road,state);
-  redraw=geo?roadMap($('figure'),geo,state.roads,road,()=>stage?.marks()??[],id=>state.conflicts.some(c=>c.road_id===id),choose):null;
-  if (!geo) $('figure').textContent='Street layer unavailable. Select a road from the index.';
+  drawMap('Loading the map…');
   function showPlan(id) {
     focusJob=id;
     document.querySelectorAll('[data-job]').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.job===id)));
@@ -232,6 +209,20 @@ function showRoad() {
   document.querySelectorAll('[data-job]').forEach(b=>b.onclick=()=>{showPlan(+b.dataset.job);stage?.focus(+b.dataset.job);});
   showPlan(focusJob);
 }
+
+// the streets arrive after the words, and the map waits until someone scrolls near it
+let nearMap=false;
+function drawMap(missing) {
+  const geo=nearMap&&window.DIGONCE_STREETS;
+  redraw=geo?roadMap($('figure'),geo,state.roads,roadById(current),()=>stage?.marks()??[],id=>state.conflicts.some(c=>c.road_id===id),choose):null;
+  if (!geo) $('figure').textContent=missing;
+}
+addEventListener('digonce-city',()=>new IntersectionObserver((seen,watch)=>{
+  if(!seen.some(e=>e.isIntersecting)) return;
+  watch.disconnect();
+  nearMap=true;
+  drawMap('The map could not be loaded. Choose a road from the list.');
+},{rootMargin:'600px'}).observe($('#atlas')));
 
 function render() {
   if(!state) return;
@@ -341,7 +332,7 @@ form.onsubmit=async event=>{
   $('#submit').disabled=true;
   error.textContent='Checking schedule…';
   try {
-    const saved=await request('/jobs',job);
+    const saved=await source.add(job);
     // the striped block from the form becomes the job on the timeline
     const block=$('#preview .new');
     if(block) block.style.cssText+=`;view-transition-name:job-${saved.created_id};view-transition-class:job j0`;
@@ -356,7 +347,7 @@ form.onsubmit=async event=>{
       scrollTo({top:0,behavior:'instant'});
     },'road');
   } catch(e) {
-    error.textContent=e.message+' Check the register before retrying.';
+    error.textContent=e.message;
   } finally { $('#submit').disabled=false; }
 };
 $('#search').oninput=indexRoads;
@@ -374,10 +365,11 @@ window.onhashchange=()=>{
 addEventListener('scroll',()=>document.documentElement.classList.toggle('scrolled',scrollY>24),{passive:true});
 async function load() {
   try {
-    useState(await request('/state'));
+    useState(await source.state());
     render();
   } catch(e) {
-    $('#mode').textContent='Unable to load · '+e.message+(!window.DIGONCE_API?' · Reload the demo.':' · Start it again with python -m app.website');
+    $('#notice').textContent='The page could not start. Refresh to try again.';
+    throw e;
   }
 }
 load();

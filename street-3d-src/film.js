@@ -2,7 +2,8 @@
 import * as THREE from 'three';
 
 export function createFilm(renderer) {
-  const target = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4, depthTexture: new THREE.DepthTexture(1, 1) });
+  const make = () => new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4, depthTexture: new THREE.DepthTexture(1, 1) });
+  const target = make(), sharp = make(); // a light picture for movement, and a sharp one for when it stops
   const u = { tColor: { value: target.texture }, tDepth: { value: target.depthTexture }, uInv: { value: new THREE.Matrix4() }, uFocus: { value: new THREE.Vector2() }, uBg: { value: new THREE.Color() }, uGlow: { value: new THREE.Color() }, uCore: { value: new THREE.Color() }, uGrain: { value: 0 }, uSeed: { value: 0 }, uSmall: { value: 0 }, uWide: { value: 1 } };
   const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
     uniforms: u, depthTest: false, depthWrite: false, toneMapped: false,
@@ -38,9 +39,17 @@ export function createFilm(renderer) {
   });
   const stage = new THREE.Scene(), eye = new THREE.Camera(); stage.add(quad); let seed = 0;
   return {
-    u, cars, carMat, resize(w, h) { target.setSize(w, h); u.uWide.value = w / h; carMat.uniforms.uRes.value.set(w, h); },
+    u, cars, carMat, resize(w, h) { target.setSize(w, h); this.use(target); },
+    use(t) { u.tColor.value = t.texture; u.tDepth.value = t.depthTexture; u.uWide.value = t.width / t.height; carMat.uniforms.uRes.value.set(t.width, t.height); },
+    // one strip of the sharp picture; drawing it whole in one frame froze the page for half a second
+    strip(scene, camera, w, h, i, n) {
+      if (sharp.width !== w || sharp.height !== h) sharp.setSize(w, h);
+      const a = Math.floor(h * i / n); sharp.scissorTest = true; sharp.scissor.set(0, a, w, Math.floor(h * (i + 1) / n) - a);
+      renderer.setRenderTarget(sharp); renderer.render(scene, camera); renderer.setRenderTarget(null);
+    },
+    finish(camera) { u.uInv.value.multiplyMatrices(camera.matrixWorld, camera.projectionMatrixInverse); this.use(sharp); this.again(camera); },
     again(camera) { renderer.render(stage, eye); renderer.autoClear = false; renderer.render(cars, camera); renderer.autoClear = true; },
-    ready(scene, camera) { renderer.setRenderTarget(target); renderer.compile(scene, camera); renderer.setRenderTarget(null); },
+    ready(scene, camera) { renderer.setRenderTarget(target); const street = renderer.compileAsync(scene, camera); renderer.setRenderTarget(null); return Promise.all([street, renderer.compileAsync(stage, eye), renderer.compileAsync(cars, camera)]); },
     render(scene, camera) {
       u.uInv.value.multiplyMatrices(camera.matrixWorld, camera.projectionMatrixInverse); u.uSeed.value = seed = (seed + 37) % 997; // grain only moves while the scene does
       renderer.setRenderTarget(target); renderer.render(scene, camera); renderer.setRenderTarget(null); this.again(camera);

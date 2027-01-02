@@ -1,0 +1,14 @@
+services:
+  - type: web
+    name: digonce
+    runtime: python
+    plan: free
+    region: singapore
+    branch: ashhh/publish
+    autoDeployTrigger: "off"
+    buildCommand: pip install -r requirements.txt
+    startCommand: python -m uvicorn app.website:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /api/planning-date
+    envVars:
+      - key: DIGONCE_ADDRESS_HEADER
+        value: cf-connecting-ip

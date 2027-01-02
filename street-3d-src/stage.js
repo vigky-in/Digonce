@@ -1,6 +1,5 @@
 // The opening view of the Roads page: the 3D street, its headline, the money and the timeline.
-import { createScene, LAYER } from './scene.js';
-import { dayOf, roadPlan, cutsRoad, clash } from './plan.js';
+import { dayOf, roadPlan, cutsRoad, clash, LAYER } from './plan.js';
 
 const $ = id => document.getElementById(id), root = document.documentElement, still = matchMedia('(prefers-reduced-motion:reduce)');
 const esc = s => String(s).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('"', '&quot;');
@@ -11,6 +10,10 @@ const ease = k => k < .5 ? 2 * k * k : 1 - (2 - 2 * k) ** 2 / 2, clamp = (v, a =
 const spring = k => { const c = 1.9; return k <= 0 ? 0 : k >= 1 ? 1 : k < .5 ? (2 * k) ** 2 * ((c + 1) * 2 * k - c) / 2 : ((2 * k - 2) ** 2 * ((c + 1) * (2 * k - 2) + c) + 2) / 2; };
 // follows the finger inside its limit, then gives less and less
 const band = (v, max) => Math.abs(v) <= max ? v : Math.sign(v) * (max + (1 - 1 / ((Math.abs(v) - max) * 2.2 / max + 1)) * max * .35);
+// the streets, the buildings and the 3D code; the page is readable and usable before they arrive. async = false runs them in this order
+let loading;
+const add = src => new Promise((done, fail) => { const s = document.createElement('script'); s.src = src; s.async = false; s.onload = done; s.onerror = () => fail(Error(src)); document.head.append(s); });
+const city = () => loading ??= Promise.all([window.DIGONCE_STREETS || add('streets-data.js'), window.DIGONCE_SCENE || add('street-scene.js')]);
 let onward = null, seenBy = true, idle = 0, from = [0, 0]; // onward = the next road with a conflict
 let view, failed = false, road, plan, key = 'filed', day = 0, first = 0, last = 1, moves = [], dirty = false, ticking = false, then = 0;
 let point = [0, 0], lean = [0, 0], orbit = [0, 0], held = null, back = false;
@@ -35,7 +38,7 @@ function rows() {
   for (const r of $('rows').children) { const id = +r.dataset.row; r.onpointerenter = () => glow(id); r.onpointerleave = () => glow(null); r.firstChild.onclick = () => window.DIGONCE_STAGE.focus(id); r.firstChild.onfocus = () => glow(id); r.firstChild.onblur = () => glow(null); }
   const step = [1, 2, 7, 14, 28, 91, 182, 365, 3650].find(s => (last - first) / s <= 7), ticks = []; for (let d = first; d < last - step * .5; d += step) ticks.push(`<span style="left:${left(d)}%">${date(d)}</span>`);
   $('axis').innerHTML = ticks.join('');
-  $('calls').innerHTML = plan.jobs.filter(j => j.kind === 'dig').map(j => `<div class="call" id="c-${j.id}">Cut by ${esc(j.dept)}</div>`).join('');
+  $('calls').innerHTML = plan.jobs.filter(j => j.kind === 'dig').map(j => `<div class="call" id="c-${j.id}" data-say="Cut by ${esc(j.dept)}">Cut by ${esc(j.dept)}</div>`).join('');
   const on = (l, names, none) => [...new Set(plan.jobs.filter(j => j.kind === 'dig' && LAYER[j.dept] === l).map(j => names[j.dept]))].join(', ') || none;
   $('l-power').textContent = on('power', { Electricity: 'Power', Telecom: 'Telecom' }, 'Power'); $('l-water').textContent = on('water', { Metrowater: 'Water', Gas: 'Gas', Corporation: 'Drain' }, 'Water');
 }
@@ -85,7 +88,7 @@ const pull = ms => timed(ms, k => { view?.pull(1 - (1 - k) ** 3); root.classList
 const settle = () => { view?.raise(1); view?.pull(1); root.classList.remove('near'); view?.glint(0); dirty = true; };
 
 // nothing is drawn while the street is out of sight; drawing it anyway piles up work and freezes the page
-const ready = () => view && seenBy && road && window.DIGONCE_STREETS.routes[road.id] && $('scene').offsetWidth > 0;
+const ready = () => view?.built && seenBy && road && window.DIGONCE_STREETS.routes[road.id] && $('scene').offsetWidth > 0;
 function wake() { if (!ticking) { ticking = true; then = 0; requestAnimationFrame(frame); } }
 function frame(now) {
   const dt = then ? Math.min(64, now - then) : 16; then = now;
@@ -95,9 +98,14 @@ function frame(now) {
   if (back) { back = false; for (const [i, max] of [[0, .62], [1, .2]]) { const d = clamp(orbit[i], -max, max) - orbit[i]; if (Math.abs(d) > .0005) { orbit[i] += d * (1 - Math.exp(-dt / 90)); back = true; } } moving = true; }
   if (moving || held) { root.style.setProperty('--lx', lean[0].toFixed(3)); root.style.setProperty('--ly', lean[1].toFixed(3)); view?.turn(orbit[0] + lean[0] * .06, orbit[1] + lean[1] * .03); dirty = true; }
   // the street is only redrawn when something changes; in between, the traffic moves over the last picture
-  const busy = moves.length > 0 || moving || back || !!held; if (ready() && view.moving(busy)) dirty = true;
-  if (ready()) { idle += dt; if (dirty) { if (!still.matches) view.idle(idle / 1000); idle = 0; labels(); view.render(); } else if (idle > 32 && !still.matches) { view.idle(idle / 1000, true); idle = 0; } }
-  if (seenBy) dirty = false; ticking = busy || (ready() && !still.matches);
+  const busy = moves.length > 0 || moving || back || !!held;
+  if (ready()) {
+    idle += dt; if (busy || dirty) view.soft();
+    if (dirty) { if (!still.matches) view.idle(idle / 1000); idle = 0; labels(); view.render(); }
+    else if (!busy && !view.sharp) view.sharpen();
+    else if (idle > 32 && !still.matches) { view.idle(idle / 1000, true); idle = 0; }
+  }
+  if (seenBy) dirty = false; ticking = busy || (ready() && (!still.matches || !view.sharp));
   if (ticking) requestAnimationFrame(frame);
 }
 function labels() {
@@ -105,7 +113,21 @@ function labels() {
   // names sit just past the far end, or on the last visible stretch where the screen edge crops the street
   const wide = $('scene').offsetWidth, edge = wide - (innerWidth > 860 ? 64 : 0);
   for (const l of ['road', 'power', 'water']) { const a = view.at(1, l, 1), b = view.at(0, l, 1), k = clamp((a[0] - edge) / (a[0] - b[0])); put($('l-' + l), [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k + (k ? 22 : 0)]); }
-  for (const j of plan.jobs) { const e = $('c-' + j.id); if (e) put(e, view.at((j.from_m + j.to_m) / 2 / road.length_m, 'road', -1)); }
+  // Labels that would cover each other become one that counts the cuts; one that would cover the headline hangs below the road instead.
+  const box = $('scene').getBoundingClientRect(), heads = innerWidth > 860 ? [$('road'), $('verdict')].flatMap(e => [...e.getClientRects()]) : [], groups = [];
+  const wideOf = g => g.n > 1 ? 104 : g.e.offsetWidth;
+  for (const j of plan.jobs) { const e = $('c-' + j.id); if (!e) continue; if (e.classList.contains('on')) { const [x, y] = view.at((j.from_m + j.to_m) / 2 / road.length_m, 'road', -1); groups.push({ e, x, y, lo: x, hi: x, n: 1, all: [e] }); } else e.classList.remove('in'); }
+  groups.sort((a, b) => a.x - b.x);
+  for (let i = 1; i < groups.length;) {
+    const a = groups[i - 1], b = groups[i]; if (b.x - a.x > (wideOf(a) + wideOf(b)) / 2 + 8 || Math.abs(a.y - b.y) > 72) { i++; continue; }
+    a.hi = b.hi; const k = (a.lo + a.hi) / 2, t = b.x === a.x ? 0 : (k - a.x) / (b.x - a.x); a.y += (b.y - a.y) * t; a.x = k; a.n += b.n; a.all.push(...b.all); groups.splice(i, 1); i = Math.max(1, i - 1);
+  }
+  for (const g of groups) {
+    g.all.forEach(e => e.classList.toggle('in', e !== g.e)); const say = g.n > 1 ? `Cut ${times(g.n)}` : g.e.dataset.say; if (g.e.textContent !== say) g.e.textContent = say;
+    const w = g.e.offsetWidth / 2, x = clamp(g.x, w + 8, wide - w - 8), near = heads.filter(h => x + w > h.left - box.left - 8 && x - w < h.right - box.left + 8 && g.y - 46 < h.bottom - box.top && g.y > h.top - box.top);
+    // the menu is 64 px high, and a notice may sit under it
+    const under = near.length > 0 || (heads.length > 0 && g.y < 112 + $('notice').offsetHeight); g.e.classList.toggle('under', under); put(g.e, [x, Math.max(g.y, ...near.map(h => h.bottom - box.top - 8))]);
+  }
 }
 function size() { const b = $('scene').getBoundingClientRect(); if (!b.width || !view) return; view.resize(b.width, b.height, innerWidth > 860 ? $('dock').getBoundingClientRect().top - b.top : b.height, devicePixelRatio); dirty = true; wake(); }
 
@@ -144,15 +166,27 @@ window.DIGONCE_STAGE = {
     rows(); words(true);
     show(last);
     // the first time, let the words appear before building the 3D
-    if (view) this.open(); else { // the words must be on the screen before the graphics chip is kept busy preparing the street
-      let go = () => { go = () => {}; setTimeout(() => this.open(), 60); };
+    if (view || failed) this.open(); else {
+      let go = () => { go = () => {}; setTimeout(async () => {
+        // in separate steps, so a click in between is answered at once
+        const rest = () => new Promise(r => setTimeout(r));
+        try { await city(); await rest(); start(); await rest(); await view.light(); await rest(); } catch { failed = true; }
+        this.open(); await rest(); dispatchEvent(new Event('digonce-city'));
+      }, 60); };
+      // a phone shows a picture of the street until it is touched or scrolled, which saves its data and battery
+      if (innerWidth <= 860 && !loading) {
+        root.classList.toggle('waiting', r.id === 1 && plan.jobs.length === 3); let once = () => { once = () => {}; go(); };
+        for (const e of ['pointerdown', 'touchstart', 'scroll', 'wheel', 'keydown']) addEventListener(e, () => once(), { once: true, passive: true, capture: true });
+        return;
+      }
+      // the words must be on the screen before the graphics chip is kept busy preparing the street
       try { new PerformanceObserver(l => { if (l.getEntriesByName('first-contentful-paint').length) go(); }).observe({ type: 'paint', buffered: true }); } catch {}
       setTimeout(() => go(), 700);
     }
   },
   open() {
-    const known = window.DIGONCE_STREETS?.routes[road.id]; root.classList.toggle('flat', !known || failed);
-    if (known && !view && !failed) start(); if (known) view?.road(road, plan.jobs, key); show(last); let seen; try { seen = sessionStorage.getItem('digonce.seen'); sessionStorage.setItem('digonce.seen', '1'); } catch {}
+    const known = window.DIGONCE_STREETS?.routes[road.id]; root.classList.remove('waiting'); root.classList.toggle('flat', !known || failed);
+    if (known) view?.road(road, plan.jobs, key); show(last); let seen; try { seen = sessionStorage.getItem('digonce.seen'); sessionStorage.setItem('digonce.seen', '1'); } catch {}
     size(); if (still.matches || !view) return settle(), wake();
     if (!known) return;
     // the full opening plays once a visit; after that a road change is quick
@@ -163,7 +197,7 @@ window.DIGONCE_STAGE = {
   focus(id) { const j = plan.jobs.find(j => j.id === id); if (!j) return; settle(); const d = j[key] + j.days * .6; still.matches ? (show(d), wake()) : run([travel(d, 600, ease)]); },
 };
 function start() {
-  try { view = createScene(canvas); } catch { failed = true; root.classList.add('flat'); return; }
+  try { view = window.DIGONCE_SCENE(canvas, () => { dirty = true; wake(); }); } catch { failed = true; root.classList.add('flat'); return; }
   view.theme(root.dataset.theme); size();
   new ResizeObserver(size).observe($('stage')); new IntersectionObserver(([e]) => { seenBy = e.isIntersecting; if (seenBy) { dirty = true; wake(); } }).observe($('scene')); canvas.addEventListener('webglcontextrestored', () => { dirty = true; wake(); });
   new MutationObserver(() => { view.theme(root.dataset.theme); show(day); wake(); }).observe(root, { attributeFilter: ['data-theme'] });

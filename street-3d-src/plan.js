@@ -1,4 +1,5 @@
 // What happens on one road, from the same plans the rest of the site shows. Days are whole days since 1970.
+export const LAYER = { Metrowater: 'water', Gas: 'water', Corporation: 'water', Electricity: 'power', Telecom: 'power' };
 export const dayOf = s => Date.parse(s) / 86400000;
 export const meets = (a, b) => a.from_m < b.to_m && b.from_m < a.to_m;
 export function roadPlan(id, state) {

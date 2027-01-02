@@ -3,15 +3,18 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>DigOnce | Chennai roadworks</title>
+  <title>DigOnce: why dig the same Chennai road twice?</title>
+  <meta name="description" content="See which Chennai roadworks would cut a new road, and the dates that avoid it. A demo with fictional work orders.">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="DigOnce: why dig the same Chennai road twice?">
+  <meta property="og:description" content="See which roadworks would cut a new road, and the dates that avoid it.">
+  <meta property="og:image" content="https://digonce.netlify.app/preview.jpg">
+  <meta property="og:image:alt" content="A new road cut twice, with the cables and water pipe below it">
+  <meta name="twitter:card" content="summary_large_image">
   <meta name="color-scheme" content="light dark">
   <script src="theme.js"></script>
   <link rel="stylesheet" href="style.css">
-  <script src="config.js"></script>
-  
-  
-  
-  
 </head>
 <body>
 <header>
@@ -38,7 +41,8 @@
   </div>
   <button class="primary" id="new" disabled>New<span> project</span></button>
 </header>
-<div id="theme-note" role="status"></div>
+<div id="theme-note" role="status"></div><div id="notice" role="status"></div>
+<noscript><p id="nojs">DigOnce needs JavaScript to draw the road and work out the dates. Turn it on and refresh.</p></noscript>
 <main hidden>
   <section id="desk">
     <div id="stage">
@@ -81,7 +85,7 @@
     <div id="clashes"></div>
   </section>
 </main>
-<footer><p id="mode" role="status">Connecting to project API…</p><p id="foot"></p></footer>
+<footer><p id="mode" role="status">Loading the roads…</p><p id="foot"></p></footer>
 <dialog aria-labelledby="form-title">
   <form>
     <div class="tools"><h2 id="form-title">New project</h2><button type="button" id="close" aria-label="Close">×</button></div>
@@ -103,7 +107,8 @@
     <button class="primary" id="submit">Save and check schedule</button>
   </form>
 </dialog>
-<script src="streets-data.js"></script>
+<script src="scheduler.js"></script>
+<script src="config.js"></script>
 <script src="map.js"></script>
 <script src="street-3d.js"></script>
 <script src="app.js"></script>

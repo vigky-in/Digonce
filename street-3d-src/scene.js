@@ -5,30 +5,31 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { LEN, place, ribbon, streets, buildings, traffic } from './city.js';
 import { createFilm } from './film.js';
-import { cutsRoad } from './plan.js';
+import { cutsRoad, LAYER } from './plan.js';
 
 const WIDE = 84, TRENCH = 50, HOLES = 4, // shortcut: four trenches open on one day, raise HOLES for more
    Y = { road: 330, power: 205, water: 85, map: 0 };
-export const LAYER = { Metrowater: 'water', Gas: 'water', Corporation: 'water', Electricity: 'power', Telecom: 'power' };
 const THEMES = {
   light: { ground: '#c2ccd7', bed: '#f3f6f9', stone: '#b9afa3', old: '#98a3ae', kerb: '#dde3e9', road: '#272c33', mark: '#ffffff', soil: '#9c7a60', pipe: '#949fab', water: '#1668dc', power: '#ee8a00', cut: '#dc3318', patch: '#c9ab8c', lead: '#74818f', shade: .3, env: .62, sun: 3.2, key: '#fff0da', rim: '#ffffff', edge: .5, bg: '#dfe6ed', glow: '#ffffff', core: '#ffe6cc', city: '#edf1f5', car: '#2d3b4b', street: '#51606f', grain: .014 },
   dark: { ground: '#2b3643', bed: '#27313d', stone: '#8c8177', old: '#5d6874', kerb: '#8d98a4', road: '#1d2229', mark: '#f5f7f9', soil: '#80604b', pipe: '#a3adb8', water: '#3b93ff', power: '#ffa92e', cut: '#e8331a', patch: '#a8876a', lead: '#8796a6', shade: .7, env: .5, sun: 4.4, key: '#ffead0', rim: '#e3edf8', edge: 1.5, bg: '#0b1017', glow: '#5c748f', core: '#c8a184', city: '#212b37', car: '#ffe7b5', street: '#7389a2', grain: .022 },
 };
 const clamp = v => Math.min(1, Math.max(0, v));
 
-export function createScene(canvas) {
+export function createScene(canvas, ready) {
   const renderer = new THREE.WebGLRenderer({ canvas, powerPreference: 'high-performance' });
   renderer.debug.checkShaderErrors = false; // the check stops the page until the GPU catches up, 2 s on a laptop; turn on when editing shaders
+  // browsers free a closed page's graphics memory late, and many reloads in a row could crash the tab
+  addEventListener('pagehide', e => { if (!e.persisted) renderer.forceContextLoss(); });
   renderer.setClearColor(0, 0); renderer.shadowMap.enabled = true; renderer.shadowMap.autoUpdate = false; // thousands of buildings: redraw shadows only when the layers change
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(18, 1, 500, 9000);
-  const pmrem = new THREE.PMREMGenerator(renderer); scene.environment = pmrem.fromScene(new RoomEnvironment(), .04).texture; pmrem.dispose();
   // the light sits behind the street, up and to the left, so every top edge catches it
   const sun = new THREE.DirectionalLight('#ffffff', 3); sun.position.set(-520, 900, -620); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.radius = 4; sun.shadow.normalBias = 1.5;
   Object.assign(sun.shadow.camera, { left: -640, right: 640, top: 560, bottom: -560, near: 200, far: 2400 }); scene.add(sun);
   const fill = new THREE.DirectionalLight('#ffffff', .5); fill.position.set(300, 500, 900); scene.add(fill);
   const film = createFilm(renderer), rim = { value: new THREE.Color() }, unit = new THREE.BoxGeometry(1, 1, 1).translate(.5, 0, 0), rod = new THREE.CylinderGeometry(1, 1, 1, 48, 1, true).rotateZ(Math.PI / 2).translate(.5, 0, 0);
   const box = new THREE.BoxGeometry(1, 1, 1), ray = new THREE.Raycaster(), spot = new THREE.Vector2();
-  let world, work, t, road, jobs = [], key = 'filed', lift = [1, 1, 1], turn = [0, 0], frame = [1, 1, 1], cars, dig = false, over = null, dpr = 1, ratio = 0, tick = 0; const pose = new THREE.Object3D(), mouth = new THREE.Vector3(-300, 150, 20); let back = 1;
+  let world, work, t, road, jobs = [], key = 'filed', lift = [1, 1, 1], turn = [0, 0], frame = [1, 1, 1], cars, dig = false, over = null, dpr = 1, ratio = 0, tick = 0; const STRIPS = 12, fit = px => Math.sqrt(px / (frame[0] * frame[1])); let strips = 0, built = false;
+  const pose = new THREE.Object3D(), mouth = new THREE.Vector3(-300, 150, 20); let back = 1;
 
   const flat = (color, o = {}) => new THREE.MeshBasicMaterial({ color, toneMapped: false, ...o });
   const solid = (color, roughness = .8, metalness = 0) => new THREE.MeshStandardMaterial({ color, roughness, metalness });
@@ -110,7 +111,7 @@ export function createScene(canvas) {
     film.cars.children.forEach(m => m.dispose()); film.cars.clear(); film.carMat.uniforms.uCar.value.set(t.car); cars = traffic(at, road);
     cars.mesh = new THREE.InstancedMesh(box, film.carMat, cars.count); cars.mesh.frustumCulled = false; film.cars.add(cars.mesh); cars.move(0, false, cars.mesh);
     scene.add(root); world = { root, layer, lead, glint, edges, valve }; old?.removeFromParent(); work = null; dress(); raise(...lift);
-    film.ready(scene, camera); drop(old); // the new street is prepared before the old one goes, so its shaders are reused and no trench stutters when it first opens
+    film.ready(scene, camera).then(() => { built = true; ready(); }); drop(old); // the new street is prepared before the old one goes, so its shaders are reused and no trench stutters when it first opens
   }
   // each job's own meshes; later work sits a hair higher, so it covers whatever came before it
   function dress() {
@@ -193,18 +194,29 @@ export function createScene(canvas) {
     // 0 = close on the open end of the pipe, 1 = the whole street
     pull(k) { back = k; aim(); },
     update, raise,
+    // the reflections, as a step of its own
+    async light() {
+      const room = new RoomEnvironment(), like = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType });
+      renderer.setRenderTarget(like); const done = renderer.compileAsync(room, camera); renderer.setRenderTarget(null); await done; like.dispose();
+      const pmrem = new THREE.PMREMGenerator(renderer); scene.environment = pmrem.fromScene(room, 0, .1, 100, { size: 128 }).texture; pmrem.dispose();
+    },
+    // false until the graphics chip has prepared the first street in the background
+    get built() { return built; },
     road(r, list, k) { road = r; jobs = list; key = k; if (t) build(); },
     plan(k) { key = k; dress(); raise(...lift); },
     theme(name) { t = THEMES[name]; if (road) build(); },
     turn(x, y) { turn = [x, y]; aim(); },
     glint(k) { const g = world.glint; span(g, clamp(k * 1.25 - .25), clamp(k * 1.25)); g.visible = k > 0 && k < 1; },
     // top = height above the floating timeline, where the street sits
-    resize(w, h, top, r) { frame = [w, h, top]; dpr = r; ratio = 0; this.moving(false); aim(); },
-    // big screens are drawn softer while moving and sharp when still; true if the size changed
-    moving(on) {
-      if (!on) renderer.shadowMap.needsUpdate = true;
-      const [w, h] = frame, fit = px => Math.sqrt(px / (w * h)), r = Math.min(dpr, on ? Math.max(.5, fit(5.6e5)) : Math.max(1, fit(2.2e6))); if (r === ratio) return false;
-      ratio = r; renderer.setPixelRatio(r); renderer.setSize(w, h, false); film.resize(Math.floor(w * r), Math.floor(h * r)); return true;
+    resize(w, h, top, r) { frame = [w, h, top]; dpr = r; ratio = 0; this.soft(); aim(); },
+    // drawn lighter while it moves; once still, a sharp picture is built strip by strip and then shown
+    soft() { strips = 0; const r = Math.min(dpr, Math.max(.5, fit(5.6e5))); if (r === ratio) return; ratio = r; const [w, h] = frame; renderer.setPixelRatio(r); renderer.setSize(w, h, false); film.resize(Math.floor(w * r), Math.floor(h * r)); },
+    get sharp() { return strips === STRIPS; },
+    sharpen() {
+      const [w, h] = frame, r = Math.min(dpr, Math.max(1, fit(2.2e6))); if (r === ratio) { strips = STRIPS; return; }
+      if (!strips) renderer.shadowMap.needsUpdate = true;
+      film.strip(scene, camera, Math.floor(w * r), Math.floor(h * r), strips++, STRIPS);
+      if (strips === STRIPS) { ratio = r; renderer.setPixelRatio(r); renderer.setSize(w, h, false); film.finish(camera); }
     },
     // screen position in pixels of a point u along the road on a layer
     at(u, layer, side = 0) { const g = world.layer[layer]; g.updateWorldMatrix(true, false); v.set((u - .5) * LEN, 6, side * WIDE / 2).applyMatrix4(g.matrixWorld).project(camera); return [(v.x + 1) / 2 * frame[0], (1 - v.y) / 2 * frame[1]]; },
