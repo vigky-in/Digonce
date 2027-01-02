@@ -8,7 +8,7 @@ This is a browser-only demo, not a shared backend. The published demo files are 
 
 ## Run the full website
 
-The 3D website on the real database and scheduler, in one program. Use Python 3.11 or newer, in Windows PowerShell:
+The 3D website and the real scheduler, in one program. Use Python 3.11 or newer, in Windows PowerShell:
 
 ```powershell
 py -3 -m venv .venv
@@ -16,10 +16,10 @@ py -3 -m venv .venv
 .\.venv\Scripts\python.exe -m app.website
 ```
 
-It opens [http://127.0.0.1:8000](http://127.0.0.1:8000/). New projects are saved in `website.db`; stop the
-program and delete that file to start again. The nine starting jobs are fictional and begin on 1 February 2027.
-Jobs that have finished are left out. The code is `app/website.py`, and the pages are in `netlify-site/`.
-The online demo uses the same pages with a smaller scheduler built into the browser.
+It opens [http://127.0.0.1:8000](http://127.0.0.1:8000/). Nothing is saved on the server: projects you add stay in
+your browser tab. The nine starting jobs are fictional, and the site plans as if today were 1 January 2027, so they
+never expire. The code is `app/website.py`, and the pages are in `netlify-site/`.
+[docs/publishing.md](docs/publishing.md) covers Vercel, Render, undoing an update and running offline.
 
 ## Run the backend locally
 

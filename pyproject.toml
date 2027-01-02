@@ -1,3 +1,9 @@
-# Tells Vercel which program is the website. The packages are in requirements.txt.
+# For Vercel, which reads this file instead of requirements.txt. Keep the versions the same in both.
+[project]
+name = "digonce"
+version = "1.0.0"
+requires-python = ">=3.12"
+dependencies = ["fastapi>=0.120,<1", "pydantic>=2.12,<3"]
+
 [tool.vercel]
 entrypoint = "app.website:app"
