@@ -4,7 +4,11 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>DigOnce | Chennai roadworks</title>
+  <meta name="color-scheme" content="light dark">
+  <script src="theme.js"></script>
   <link rel="stylesheet" href="style.css">
+  <script src="config.js"></script>
+  <script defer src="map.js"></script>
   <script defer src="app.js"></script>
 </head>
 <body>
@@ -16,9 +20,25 @@
     <a href="#Schedule">Schedule</a>
     <a href="#Conflicts">Conflicts</a>
   </nav>
-  <button class="primary" id="new">＋ New project</button>
+  <div class="appearance" role="radiogroup" aria-label="Colour theme">
+    <label title="Follow system theme">
+      <input type="radio" name="appearance" value="system" checked autocomplete="off">
+      <span><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M12 17v4m-5 0h10"/></svg><span>System</span></span>
+    </label>
+    <label title="Light theme">
+      <input type="radio" name="appearance" value="light" autocomplete="off">
+      <span><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg><span>Light</span></span>
+    </label>
+    <label title="Dark theme">
+      <input type="radio" name="appearance" value="dark" autocomplete="off">
+      <span><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M21 14A9.5 9.5 0 0 1 10 3a9.5 9.5 0 1 0 11 11Z"/></svg><span>Dark</span></span>
+    </label>
+  </div>
+  <button class="primary" id="new" disabled>＋ New<span> project</span></button>
 </header>
-<main>
+<div id="theme-note" role="status"></div>
+<div id="mode" role="status">Connecting to project API…</div>
+<main hidden>
   <section id="desk">
     <aside>
       <div class="caption">Chennai / Road index</div>
@@ -44,7 +64,7 @@
       
       <select id="filter" aria-label="Filter by status">
         <option value="">All statuses</option>
-        <option>Planned</option><option>Conflict</option><option>Cleared</option>
+        <option>Planned</option><option>Conflict</option><option>Coordination</option>
       </select>
     </div>
     <div class="scroll">
@@ -54,18 +74,43 @@
       </table>
     </div>
   </section>
-  </section><footer>Chennai roadworks &nbsp; / &nbsp; Sample data only. Changes reset on refresh.</footer>
+  </section><footer id="foot"></footer>
 </main>
-<dialog>
+<dialog aria-labelledby="form-title">
   <form>
-    <div class="tools"><h2>New project</h2><button type="button" id="close" aria-label="Close">×</button></div>
-    <label>Road<select name="road"><option>2nd Avenue</option><option>3rd Avenue</option><option>Usman Road</option><option>LB Road</option><option>100 Feet Road</option></select></label>
-    <label>Department<select name="dept"><option>Metrowater</option><option>Electricity</option><option>Corporation</option></select></label>
-    <label>Start date<input type="date" name="start" value="2027-02-01" required></label>
-    <label>End date<input type="date" name="end" value="2027-02-04" required></label>
-    <p>New entries are marked as planned. Conflict checks are simulated.</p>
-    <button class="primary">Add project</button>
+    <div class="tools"><h2 id="form-title">New project</h2><button type="button" id="close" aria-label="Close">×</button></div>
+    <label>Road<select name="road_id" required></select></label>
+    <div class="pair">
+      <label>Department<select name="dept"><option>Metrowater</option><option>Electricity</option><option>Corporation</option><option>Gas</option><option>Telecom</option></select></label>
+      <label>Work type<select name="kind"><option value="dig">Dig a trench</option><option value="lay">Lay new road</option></select></label>
+      <label>From (m)<input type="number" name="from_m" min="0" required></label>
+      <label>To (m)<input type="number" name="to_m" min="1" required></label>
+    </div>
+    <small id="limits"></small>
+    <div class="pair project-dates">
+      <label>Start date<input name="start_date" type="date" required></label>
+      <label>End date<input name="end_date" type="date" required></label>
+    </div>
+    <label>Finish by (optional)<input type="date" name="finish_by"></label>
+    <label><input type="checkbox" name="emergency"> Emergency · keep start date fixed</label>
+    <p id="error" role="alert"></p>
+    <button class="primary" id="submit">Save and check schedule</button>
   </form>
+</dialog>
+<dialog id="example" aria-labelledby="example-title">
+  <div class="tools"><h2 id="example-title">When should we pave?</h2>
+    <button id="dismiss" aria-label="Close example">×</button></div>
+  <p>Anna Nagar · 500 m sample section</p>
+  <div class="cutaway" aria-hidden="true">
+    <div class="slab"><i></i><i></i></div>
+  </div>
+  <label for="crew">Corporation · three-day paving window</label>
+  <input type="range" min="1" max="28" value="1" id="crew">
+  <div class="axis"><span>1 Feb</span><span>14 Feb</span><span>28 Feb</span></div>
+  <p id="window"></p>
+  <output id="estimate" for="crew"></output>
+  <p>Illustration only. Moving the start date leaves all filed jobs unchanged.</p>
+  <button id="best">Try 24 February</button>
 </dialog>
 </body>
 </html>
