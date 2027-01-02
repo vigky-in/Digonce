@@ -65,7 +65,7 @@ const jobById = id => jobs.find(j=>j.id===id);
 
 const demo = window.DIGONCE_DEMO;
 const team = !demo && window.DIGONCE_MODE === 'team';
-const sectionNames = ['2nd Avenue','3rd Avenue','Usman Road','Dr. Muthulakshmi Road','100 Feet Road'];
+const sectionNames = ['2nd Avenue','3rd Avenue','Usman Road','LB Road','100 Feet Road'];
 function validate(condition) {
   if (!condition) throw Error('Unexpected team API response. Check the road and job records.');
 }
@@ -112,7 +112,7 @@ function addResult(previous,{job,conflicts,recommendation:plan}) {
 }
 function apiError(result,status) {
   const detail=result?.detail;
-  return (Array.isArray(detail)?detail.map(d=>d.msg).join(' '):detail)||result?.error||'API error '+status;
+  return (Array.isArray(detail)?detail.map(d=>d.msg.replace(/^Value error, /,'')).join('. '):detail)||result?.error||'API error '+status;
 }
 function inclusiveDays(start,end) {
   return (Date.parse(end)-Date.parse(start))/day+1;
@@ -125,7 +125,7 @@ async function request(path, data) {
     method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(data)
   } : {});
   const result = await response.json().catch(()=>null);
-  if (!response.ok) throw new Error(apiError(result,response.status));
+  if (!response.ok) throw Object.assign(new Error(apiError(result,response.status)),{notSaved:response.status===422});
   if(team) return result;
   if (!result?.roads?.length || !Array.isArray(result.jobs) || !Array.isArray(result.conflicts)
       || !result.plans || !result.today || !result.rates || (data && !result.created_id)) {
@@ -148,7 +148,7 @@ function useState(data) {
   current=jobById(state.created_id)?.road_id || state.roads[0].id;
   focusJob=state.created_id;
   if(team) {
-    $('#mode').textContent='Team API · Sample data only · Simulated jobs · Savings are estimates';
+    $('#mode').textContent='Sample data only · Simulated jobs · Savings are estimates';
     fields.dept.replaceChildren(...['Corporation','Metrowater','Electricity'].map(d=>new Option(d,d)));
   } else if (demo) {
     const reset=document.createElement('button');
@@ -173,7 +173,7 @@ function useState(data) {
   $('#foot').textContent=team?'Conflict flags and suggestions apply to submissions in this session.':'Estimated rates · '+money(state.rates.restoration_per_m)+'/m restoration · '+
     money(state.rates.waiting_per_day)+'/waiting day. '+(demo || state.mode==='local-mock'?'2020–21 estimate and assumed waiting price.':'');
   fields.road_id.replaceChildren(...state.roads.map(r=>new Option(r.name,r.id)));
-  fields.start_date.min=team?'':state.today;
+  fields.start_date.min=state.today;
   fields.start_date.max='2099-12-31';
   $('#new').disabled=false;
   $('main').hidden=false;
@@ -223,10 +223,12 @@ function timeline(plan,text) {
     </div>`).join('');
   const costs=plan.recommended && plan.original ? `<p>Filed ${money(plan.original.total)} → Proposed ${money(plan.recommended.total)}
     (includes ${money(plan.recommended.waiting_cost)} waiting cost)</p>`:'';
-  const totals=plan.status!=='manual' && Number.isFinite(plan.net_saving)
-    ? costs+`<b>${plan.net_saving<0?'Estimated extra cost':'Estimated net saving'} · ${money(Math.abs(plan.net_saving))}</b>`:'';
-  return `<h2>${({manual:'Manual coordination',keep:'Keep the filed dates',reschedule:'Best candidate schedule'})[plan.status]}</h2>
-    <p class="message"></p>${rows}${totals}`;
+  const saving=plan.status!=='manual' && plan.net_saving
+    ? `<p class="saving"><b>${money(Math.abs(plan.net_saving))}</b> ${plan.net_saving<0?'Estimated extra cost':'Estimated net saving'}</p>`:'';
+  const moved=plan.jobs.filter(j=>j.waiting_days>0);
+  const move=moved.length===1?`Move ${text(moved[0].dept)} to ${shortDate(moved[0].recommended_start)}`:`Move ${moved.length} jobs`;
+  return `<h2>${({manual:'Manual coordination',keep:'Keep the filed dates',reschedule:move})[plan.status]}</h2>
+    ${saving}<p class="message"></p>${rows}${saving?costs:''}`;
 }
 
 function planText(host,plan) {
@@ -383,8 +385,8 @@ form.onsubmit=async event=>{
   const job=Object.fromEntries(new FormData(form));
   job.days=inclusiveDays(job.start_date,job.end_date);
   delete job.end_date;
-  if(!(job.days>=1) || (!team && job.days>365)) {
-    $('#error').textContent=team?'End date must be on or after start date.':'Choose a period of 1 to 365 days.';
+  if(!(job.days>=1 && job.days<=365)) {
+    $('#error').textContent='Choose a period of 1 to 365 days.';
     return;
   }
   for(const k of ['road_id','days','from_m','to_m']) job[k]=Number(job[k]);
@@ -409,7 +411,7 @@ form.onsubmit=async event=>{
     $('#plan').focus({preventScroll:true});
     $('#plan').scrollIntoView({block:'nearest'});
   } catch(e) {
-    error.textContent=e.message+' Check the register before retrying.';
+    error.textContent=e.message+(e.notSaved?'. Nothing was saved.':'. Check the register before retrying.');
   } finally { $('#submit').disabled=false; }
 };
 $('#search').oninput=indexRoads;

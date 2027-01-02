@@ -69,8 +69,10 @@ function roadMap(host, geo, roads, selected, warnings, choose) {
     const height = width/aspect;
     svg.setAttribute('viewBox',[x-width/2,y-height/2,width,height].join(' '));
     for (const [node,px] of scaled) node.setAttribute('stroke-width',px*width/svg.clientWidth);
-    for (const {g,point} of markers) {
-      g.setAttribute('transform',`translate(${point.x} ${point.y}) scale(${width/svg.clientWidth})`);
+    for (const {g,point,active} of markers) {
+      // Lift the selected pin off the road so it never covers the shared section.
+      const lift=active && warnings.length?' translate(0 -30)':'';
+      g.setAttribute('transform',`translate(${point.x} ${point.y}) scale(${width/svg.clientWidth})${lift}`);
     }
     if (span > 6500) separatePins();
   }
